@@ -26,7 +26,7 @@ def _base_ctx(request: Request, db: Session, user: Optional[User], page_name: st
         "request": request,
         "user": user,
         "page_name": page_name,
-        "page_title": f"{page_title} — AI for Citizen",
+        "page_title": f"{page_title} — JanMitra AI",
         "languages": langs,
         "categories": cats,
         "unread_notifs": unread_notifs,

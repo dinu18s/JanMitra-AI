@@ -88,25 +88,28 @@
     grid.innerHTML = data.schemes.map((s) => `
       <article class="card" style="display:flex; flex-direction:column; justify-content:space-between; gap:12px;">
         <div>
-          <div style="display:flex; justify-content:space-between; gap:6px; flex-wrap:wrap; margin-bottom:8px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap; margin-bottom:8px;">
             <span class="badge badge-teal">${AFC.escapeHtml(s.category?.name || '')}</span>
-            <span class="badge badge-yellow">${s.is_sample_demo ? 'Demo Reference' : 'Verified'}</span>
+            <button type="button" class="btn btn-sm btn-outline" onclick="listenSchemeSummary('${AFC.escapeHtml(s.title)}', '${AFC.escapeHtml(s.benefits)}')" title="Read summary aloud">🔊 Listen</button>
           </div>
           <h3 style="margin:0 0 6px; font-size:1.05rem;"><a href="/schemes/${s.id}">${AFC.escapeHtml(s.title)}</a></h3>
-          <p style="margin:0 0 8px; font-size:0.88rem; color:var(--text-muted);">${AFC.escapeHtml(s.description.slice(0, 140))}...</p>
-          <div style="font-size:0.8rem; color:var(--text-muted);">
-            <strong>Target:</strong> ${AFC.escapeHtml(s.target_audience)}<br>
-            <strong>Verified:</strong> ${AFC.escapeHtml(s.last_verified_date)}
-          </div>
+          <p style="margin:0 0 8px; font-size:0.88rem; color:var(--text-muted);">${AFC.escapeHtml(s.benefits)}</p>
+          <details class="doc-preview-box">
+            <summary style="cursor:pointer; font-weight:600;">📄 Required Documents Preview</summary>
+            <div style="margin-top:6px; color:var(--text-muted);">Aadhaar Card, Supporting Certificates &amp; Bank Details — <a href="/schemes/${s.id}?tab=documents">View full checklist</a></div>
+          </details>
         </div>
         <div style="display:flex; gap:6px; flex-wrap:wrap;">
-          <a href="/schemes/${s.id}" class="btn btn-sm btn-primary">Details</a>
-          <a href="/eligibility?scheme_id=${s.id}" class="btn btn-sm btn-outline">Eligibility</a>
+          <a href="/schemes/${s.id}?tab=eligibility" class="btn btn-sm btn-primary">✓ Quick Eligibility Check</a>
+          <a href="/schemes/${s.id}" class="btn btn-sm btn-outline">Details</a>
           <button type="button" class="btn btn-sm btn-outline" onclick="toggleSave(${s.id}, this)">${s.is_saved ? '★ Saved' : '☆ Save'}</button>
-          <button type="button" class="btn btn-sm btn-outline" onclick="shareScheme('${AFC.escapeHtml(s.title)}', ${s.id})">Share</button>
         </div>
       </article>
     `).join("");
+  }
+
+  function listenSchemeSummary(title, benefit) {
+    AFCVoice.speak(`${title}. ${benefit}`, AFC.getLang());
   }
 
   async function toggleSave(id, btn) {

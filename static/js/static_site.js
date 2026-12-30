@@ -190,31 +190,91 @@
   function renderPopular() {
     const el = document.getElementById("homePopularGrid");
     if (!el) return;
-    el.innerHTML = getSchemes().slice(0, 6).map((s) => `
+    el.innerHTML = getSchemes().slice(0, 6).map((s) => renderSchemeCardHtml(s)).join("");
+  }
+
+  function renderSchemeCardHtml(s) {
+    const saved = getSavedIds();
+    const docs = (s.documents || []).map((d) => `<li>${esc(d.name)}</li>`).join("") || "<li>Aadhaar Card, Bank Passbook &amp; Supporting Certificates</li>";
+    return `
       <article class="card" style="display:flex; flex-direction:column; justify-content:space-between; gap:12px;">
         <div>
-          <span class="badge badge-teal">${esc(s.category)}</span>
-          <h3 style="margin:8px 0 6px; font-size:1.05rem;">${esc(s.title)}</h3>
-          <p style="margin:0; font-size:0.88rem; color:var(--text-muted);">${esc(s.description.slice(0, 125))}...</p>
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:8px;">
+            <span class="badge badge-teal">${esc(s.category)}</span>
+            <button type="button" class="btn btn-sm btn-outline" onclick="listenStaticSummary('${esc(s.title)}', '${esc(s.benefits)}')" title="Listen aloud">🔊 Listen</button>
+          </div>
+          <h3 style="margin:0 0 6px; font-size:1.05rem;">${esc(s.title)}</h3>
+          <p style="margin:0 0 10px; font-size:0.88rem; color:var(--text-muted);">${esc(s.benefits)}</p>
+          <details class="doc-preview-box">
+            <summary style="cursor:pointer; font-weight:600;">📄 Required Documents Preview</summary>
+            <ul style="margin:6px 0 0; padding-left:18px;">${docs}</ul>
+          </details>
         </div>
-        <div style="display:flex; gap:8px;">
-          <button class="btn btn-sm btn-primary" onclick="JMNav('scheme-detail', ${s.id})">Details</button>
-          <button class="btn btn-sm btn-outline" onclick="JMNav('eligibility', ${s.id})">Eligibility</button>
+        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+          <button class="btn btn-sm btn-primary" onclick="openSchemeTab(${s.id}, 'eligibility')">✓ Quick Eligibility Check</button>
+          <button class="btn btn-sm btn-outline" onclick="JMNav('scheme-detail', ${s.id})">Details</button>
+          <button class="btn btn-sm btn-outline" onclick="toggleSaveStatic(${s.id})">${saved.includes(s.id) ? "★ Saved" : "☆ Save"}</button>
         </div>
       </article>
-    `).join("");
+    `;
   }
+
+  window.listenStaticSummary = function (title, benefit) {
+    AFCVoice.speak(`${title}. ${benefit}`, AFC.getLang());
+  };
+
+  window.openSchemeTab = function (id, tab) {
+    JMNav("scheme-detail", id);
+    setTimeout(() => window.switchStaticSchemeTab && window.switchStaticSchemeTab(tab), 60);
+  };
+
+  window.quickPromptStatic = function (catSlug) {
+    const sel = document.getElementById("sCat");
+    if (sel) sel.value = catSlug;
+    document.getElementById("sQuery").value = "";
+    JMNav("schemes");
+  };
+
+  window.startStaticHeroVoice = function () {
+    const mic = document.getElementById("heroMicBtnStatic");
+    const inp = document.getElementById("homeSearchInp");
+    const prev = document.getElementById("heroVoicePreviewStatic");
+    if (!window.AFCVoice || !AFCVoice.isSTTSupported()) {
+      AFC.showToast("Voice input needs Chrome or Edge. You can type your question in the box.", true);
+      return;
+    }
+    if (AFCVoice.isRecording) {
+      AFCVoice.stopListening();
+      mic.classList.remove("recording");
+      return;
+    }
+    mic.classList.add("recording");
+    prev.style.display = "block";
+    prev.textContent = AFC.getString("listeningPrompt");
+    AFCVoice.startListening({
+      langCode: AFC.getLang(),
+      onStatus: (st) => { if (st === "idle") mic.classList.remove("recording"); },
+      onResult: ({ transcript, isFinal }) => {
+        inp.value = transcript;
+        prev.textContent = isFinal ? `Heard: "${transcript}"` : `Listening: "${transcript}"...`;
+      },
+      onError: (msg) => {
+        mic.classList.remove("recording");
+        prev.style.display = "none";
+        AFC.showToast(msg, true);
+      }
+    });
+  };
 
   window.renderSchemesGrid = async function () {
     const q = (document.getElementById("sQuery")?.value || "").trim();
     const cat = document.getElementById("sCat")?.value || "";
-    const saved = getSavedIds();
     let list = [];
     if (AFC.hasBackendConfigured() && liveSchemesCache) {
       try {
         const res = await AFC.api(`/api/schemes?q=${encodeURIComponent(q)}&category=${encodeURIComponent(cat)}`);
         list = res.schemes.map((s) => ({
-          id: s.id, title: s.title, category: s.category?.name || "", description: s.description,
+          id: s.id, title: s.title, category: s.category?.name || "", benefits: s.benefits, description: s.description,
         }));
       } catch (_e) {}
     }
@@ -223,25 +283,12 @@
       list = getSchemes().filter((s) => {
         if (cat && s.categorySlug !== cat) return false;
         if (!low) return true;
-        const hay = `${s.title} ${s.description} ${s.keywords} ${s.category} ${s.audience}`.toLowerCase();
+        const hay = `${s.title} ${s.description} ${s.benefits} ${s.keywords} ${s.category} ${s.audience}`.toLowerCase();
         return low.split(/\s+/).some((w) => w.length > 2 && hay.includes(w));
       });
     }
-    document.getElementById("schemesCountStatic").textContent = `Showing ${list.length} approved reference scheme(s)`;
-    document.getElementById("schemesGridStatic").innerHTML = list.length ? list.map((s) => `
-      <article class="card" style="display:flex; flex-direction:column; justify-content:space-between; gap:10px;">
-        <div>
-          <span class="badge badge-teal">${esc(s.category)}</span>
-          <h3 style="margin:8px 0 6px; font-size:1.05rem;">${esc(s.title)}</h3>
-          <p style="margin:0; font-size:0.88rem; color:var(--text-muted);">${esc(s.description)}</p>
-        </div>
-        <div style="display:flex; gap:6px; flex-wrap:wrap;">
-          <button class="btn btn-sm btn-primary" onclick="JMNav('scheme-detail', ${s.id})">Details</button>
-          <button class="btn btn-sm btn-outline" onclick="JMNav('eligibility', ${s.id})">Eligibility</button>
-          <button class="btn btn-sm btn-outline" onclick="toggleSaveStatic(${s.id})">${saved.includes(s.id) ? "★ Saved" : "☆ Save"}</button>
-        </div>
-      </article>
-    `).join("") : `<div class="card">No approved scheme matched your search.</div>`;
+    document.getElementById("schemesCountStatic").textContent = `Showing ${list.length} government scheme(s)`;
+    document.getElementById("schemesGridStatic").innerHTML = list.length ? list.map((s) => renderSchemeCardHtml(s)).join("") : `<div class="card">No approved scheme matched your search.</div>`;
   };
 
   window.toggleSaveStatic = async function (id) {
@@ -270,39 +317,128 @@
           state: d.state, audience: d.target_audience, description: d.description,
           benefits: d.benefits, url: d.official_url, source: d.source_title,
           verifiedDate: d.last_verified_date, procedure: d.application_procedure,
-          documents: d.required_documents.map((x) => ({ name: x.document_name, why: x.why_required })),
+          criteria: d.criteria.map((c) => ({ field: c.field_name, label: c.label, expected: [], prompt: c.question_prompt, options: [] })),
+          documents: d.required_documents.map((x) => ({ name: x.document_name, why: x.why_required, tip: x.preparation_tip })),
         };
       } catch (_e) {}
     }
     activeSchemeId = s.id;
+    const savedState = JSON.parse(localStorage.getItem("jm_chk_" + s.id) || "{}");
+    const criteriaHtml = (s.criteria || []).map((c) => `
+      <div class="form-group">
+        <label class="form-label">${esc(c.prompt)}</label>
+        <select class="form-control inline-st-elig" data-field="${esc(c.field)}">
+          <option value="">-- Select --</option>
+          ${(c.options || []).map((o) => `<option value="${esc(o)}">${esc(o.replace(/_/g, " "))}</option>`).join("")}
+        </select>
+      </div>
+    `).join("");
+
     document.getElementById("schemeDetailContainer").innerHTML = `
       <div class="card" style="margin-bottom:18px;">
         <span class="badge badge-teal">${esc(s.category)}</span>
-        <span class="badge badge-green">Source Verified (${esc(s.verifiedDate)})</span>
+        <span class="badge badge-green">Verified Reference (${esc(s.verifiedDate)})</span>
         <h1 style="margin:8px 0 4px;">${esc(s.title)}</h1>
-        <p style="margin:0 0 12px; color:var(--text-muted);">${esc(s.code)} • ${esc(s.state)} • ${esc(s.audience)}</p>
+        <p style="margin:0 0 12px; color:var(--text-muted);">${esc(s.benefits)}</p>
         <div style="display:flex; gap:8px; flex-wrap:wrap;">
-          <button class="btn btn-primary" onclick="JMNav('eligibility', ${s.id})">Check Eligibility</button>
-          <button class="btn btn-secondary" onclick="JMNav('checklist', ${s.id})">Checklist</button>
-          <button class="btn btn-accent" onclick="JMNav('apply', ${s.id})">Apply Guide</button>
+          <button class="btn btn-outline" onclick="listenStaticSummary('${esc(s.title)}', '${esc(s.benefits)}')">🔊 Listen</button>
+          <a href="${esc(s.url)}" target="_blank" rel="noopener noreferrer" class="btn btn-primary">Official Portal ↗</a>
+          <button class="btn btn-accent" onclick="JMNav('apply', ${s.id})">Step-by-Step Guide</button>
         </div>
       </div>
-      <div class="grid grid-2">
-        <div class="card">
-          <h3>Description &amp; Benefits</h3>
-          <p>${esc(s.description)}</p>
-          <p><strong>Benefits:</strong> ${esc(s.benefits)}</p>
-          <p><strong>Approved Source:</strong> ${esc(s.source)}<br><strong>Official Portal:</strong> <a href="${esc(s.url)}" target="_blank" rel="noopener noreferrer">${esc(s.url)} ↗</a></p>
+
+      <div class="tab-bar" role="tablist">
+        <button type="button" class="btn btn-outline st-tab-btn active" data-tab="overview" onclick="switchStaticSchemeTab('overview')">1. Overview</button>
+        <button type="button" class="btn btn-outline st-tab-btn" data-tab="eligibility" onclick="switchStaticSchemeTab('eligibility')">2. Eligibility Check</button>
+        <button type="button" class="btn btn-outline st-tab-btn" data-tab="documents" onclick="switchStaticSchemeTab('documents')">3. Required Documents</button>
+      </div>
+
+      <div id="st-tab-overview" class="st-tab-panel">
+        <div class="grid grid-2">
+          <div class="card">
+            <h3>About This Scheme</h3>
+            <p>${esc(s.description)}</p>
+            <p><strong>Who Can Benefit:</strong> ${esc(s.audience)} (${esc(s.state)})</p>
+            <p><strong>Approved Source:</strong> ${esc(s.source)}</p>
+          </div>
+          <div class="card">
+            <h3>How to Apply</h3>
+            <pre style="white-space:pre-wrap; font-family:inherit;">${esc(s.procedure)}</pre>
+          </div>
         </div>
+      </div>
+
+      <div id="st-tab-eligibility" class="st-tab-panel" style="display:none;">
+        <div class="grid grid-2">
+          <div class="card">
+            <h3>Quick Eligibility Check</h3>
+            <form onsubmit="runInlineStaticElig(event, ${s.id})">
+              ${criteriaHtml || "<p>Select this scheme in Eligibility Guidance for full checks.</p>"}
+              <button type="submit" class="btn btn-primary">Check My Eligibility</button>
+            </form>
+          </div>
+          <div class="card">
+            <h3>Guidance Result</h3>
+            <div id="inlineStaticEligOut">Answer the questions on the left to check matching criteria.</div>
+          </div>
+        </div>
+      </div>
+
+      <div id="st-tab-documents" class="st-tab-panel" style="display:none;">
         <div class="card">
-          <h3>Required Documents</h3>
-          <ul>${(s.documents || []).map((d) => `<li><strong>${esc(d.name)}</strong> — ${esc(d.why)}</li>`).join("")}</ul>
-          <h3>Application Procedure</h3>
-          <pre style="white-space:pre-wrap; font-family:inherit;">${esc(s.procedure)}</pre>
+          <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
+            <h3 style="margin:0;">Required Documents Checklist</h3>
+            <button type="button" class="btn btn-sm btn-outline" onclick="window.print()">🖨️ Print Checklist</button>
+          </div>
+          <div class="grid grid-2">
+            ${(s.documents || []).map((d) => {
+              const st = savedState[d.name] || "missing";
+              return `
+                <div style="border:1px solid var(--border); border-radius:10px; padding:12px;">
+                  <strong>${esc(d.name)}</strong>
+                  <p style="margin:4px 0; font-size:0.86rem;">${esc(d.why)}</p>
+                  <select class="form-control" onchange="saveChkStatus(${s.id}, '${esc(d.name)}', this.value)">
+                    <option value="available" ${st === "available" ? "selected" : ""}>Available</option>
+                    <option value="missing" ${st === "missing" ? "selected" : ""}>Missing</option>
+                    <option value="needs_verification" ${st === "needs_verification" ? "selected" : ""}>Needs Verification</option>
+                  </select>
+                </div>
+              `;
+            }).join("")}
+          </div>
         </div>
       </div>
     `;
   }
+
+  window.switchStaticSchemeTab = function (tab) {
+    document.querySelectorAll(".st-tab-panel").forEach((p) => { p.style.display = p.id === `st-tab-${tab}` ? "block" : "none"; });
+    document.querySelectorAll(".st-tab-btn").forEach((b) => { b.classList.toggle("active", b.dataset.tab === tab); });
+  };
+
+  window.runInlineStaticElig = function (e, sid) {
+    e.preventDefault();
+    const s = getSchemes().find((x) => x.id === sid) || FALLBACK_SCHEMES[0];
+    const prof = {};
+    document.querySelectorAll(".inline-st-elig").forEach((el) => { if (el.value) prof[el.dataset.field] = el.value; });
+    const matched = [], missing = [], mismatched = [];
+    (s.criteria || []).forEach((c) => {
+      const v = prof[c.field];
+      if (!v) missing.push(c.label);
+      else if (c.expected.includes("all") || c.expected.includes(v)) matched.push(`${c.label}: ${v}`);
+      else mismatched.push(c.label);
+    });
+    const status = mismatched.length ? "Criteria not matched" : (missing.length ? "More information required" : "Potential match");
+    const badge = mismatched.length ? "badge-red" : (missing.length ? "badge-yellow" : "badge-green");
+    document.getElementById("inlineStaticEligOut").innerHTML = `
+      <span class="badge ${badge}">${status}</span>
+      <p style="margin-top:10px;"><strong>Matched:</strong> ${matched.join(", ") || "None yet"}<br>
+      <strong>Missing:</strong> ${missing.join(", ") || "None"}<br>
+      <strong>Mismatched:</strong> ${mismatched.join(", ") || "None"}</p>
+      <div class="alert alert-warn">Informational guidance only — NOT an official government eligibility decision.</div>
+      <div style="margin-top:10px;"><button type="button" class="btn btn-sm btn-secondary" onclick="switchStaticSchemeTab('documents')">View Required Documents →</button></div>
+    `;
+  };
 
   const PHRASES = {
     en: { state: "Which state are you studying or residing in?", income: "What is your approximate annual family income bracket?", land: "Does your family hold cultivable agricultural land (Yes/No)?", age: "Which age group are you in (e.g., 18-25 or 60+)?", noise: "Low audio clarity detected. Please edit or repeat clearly.", unrelated: "I am JanMitra AI, focused strictly on Indian government schemes, eligibility, and document guidance.", unsupported: "No administrator-approved scheme matched that request. I never invent official schemes." },
