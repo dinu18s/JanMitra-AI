@@ -154,6 +154,7 @@ CREATE TABLE IF NOT EXISTS conversation_messages (
 
 CREATE TABLE IF NOT EXISTS service_cases (
   id INT AUTO_INCREMENT PRIMARY KEY,
+  case_reference VARCHAR(40) NULL UNIQUE,
   user_id INT NULL,
   session_token VARCHAR(100) NOT NULL,
   scheme_id INT NOT NULL,
@@ -262,4 +263,21 @@ CREATE TABLE IF NOT EXISTS system_error_logs (
   message TEXT NOT NULL,
   resolved BOOLEAN NOT NULL DEFAULT FALSE,
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS support_tickets (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  ticket_code VARCHAR(40) NOT NULL UNIQUE,
+  user_id INT NULL,
+  session_token VARCHAR(100) NOT NULL,
+  scheme_id INT NULL,
+  contact_info VARCHAR(160) NOT NULL,
+  subject VARCHAR(200) NOT NULL DEFAULT 'Citizen Assistance Request',
+  description TEXT NOT NULL,
+  status VARCHAR(30) NOT NULL DEFAULT 'open',
+  admin_notes TEXT NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  CONSTRAINT fk_ticket_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL,
+  CONSTRAINT fk_ticket_scheme FOREIGN KEY (scheme_id) REFERENCES government_schemes(id) ON DELETE SET NULL
 ) ENGINE=InnoDB;

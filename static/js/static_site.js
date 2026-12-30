@@ -269,10 +269,13 @@
   window.renderSchemesGrid = async function () {
     const q = (document.getElementById("sQuery")?.value || "").trim();
     const cat = document.getElementById("sCat")?.value || "";
+    const state = document.getElementById("sState")?.value || "";
+    const audience = document.getElementById("sAudience")?.value || "";
     let list = [];
     if (AFC.hasBackendConfigured() && liveSchemesCache) {
       try {
-        const res = await AFC.api(`/api/schemes?q=${encodeURIComponent(q)}&category=${encodeURIComponent(cat)}`);
+        const params = new URLSearchParams({ q, category: cat, state, audience });
+        const res = await AFC.api(`/api/schemes/search?${params.toString()}`);
         list = res.schemes.map((s) => ({
           id: s.id, title: s.title, category: s.category?.name || "", benefits: s.benefits, description: s.description,
         }));
@@ -282,6 +285,8 @@
       const low = q.toLowerCase();
       list = getSchemes().filter((s) => {
         if (cat && s.categorySlug !== cat) return false;
+        if (state && s.state && !s.state.toLowerCase().includes("all india") && !s.state.toLowerCase().includes(state.toLowerCase())) return false;
+        if (audience && s.audience && !s.audience.toLowerCase().includes(audience.toLowerCase())) return false;
         if (!low) return true;
         const hay = `${s.title} ${s.description} ${s.benefits} ${s.keywords} ${s.category} ${s.audience}`.toLowerCase();
         return low.split(/\s+/).some((w) => w.length > 2 && hay.includes(w));
@@ -456,7 +461,7 @@
 
     if (AFC.hasBackendConfigured() && liveSchemesCache) {
       try {
-        const data = await AFC.api("/api/assistant/chat", {
+        const data = await AFC.api("/api/chat", {
           method: "POST",
           body: JSON.stringify({
             conversation_id: chatState.convId,
@@ -622,12 +627,23 @@
     document.getElementById("eligQuestionsStatic").innerHTML = questions.map((q) => `
       <div class="form-group">
         <label class="form-label">${esc(q.prompt)}</label>
-        <select class="form-control elig-q-static" data-field="${esc(q.field_name)}">
+        <select class="form-control elig-q-static" data-field="${esc(q.field_name)}" onchange="updateStEligProgress()">
           <option value="">-- Select --</option>
           ${(q.options || []).map((o) => `<option value="${esc(o)}">${esc(o.replace(/_/g, " "))}</option>`).join("")}
         </select>
       </div>
     `).join("");
+    updateStEligProgress();
+  };
+
+  window.updateStEligProgress = function () {
+    const fields = Array.from(document.querySelectorAll(".elig-q-static"));
+    const ans = fields.filter((f) => f.value.trim() !== "").length;
+    const tot = fields.length;
+    const lbl = document.getElementById("stEligProgLabel");
+    const bar = document.getElementById("stEligProgBar");
+    if (lbl) lbl.textContent = `${ans} of ${tot} answered`;
+    if (bar) bar.style.width = tot ? `${Math.round((ans / tot) * 100)}%` : "0%";
   };
 
   window.evaluateStaticEligibility = async function (e) {
@@ -638,7 +654,7 @@
 
     if (AFC.hasBackendConfigured() && liveSchemesCache) {
       try {
-        const res = await AFC.api("/api/eligibility/evaluate", {
+        const res = await AFC.api("/api/eligibility/check", {
           method: "POST",
           body: JSON.stringify({ scheme_id: sid, profile: prof }),
         });
@@ -646,6 +662,7 @@
         const badge = ev.status === "potential_match" ? "badge-green" : (ev.status === "criteria_not_matched" ? "badge-red" : "badge-yellow");
         document.getElementById("eligOutStatic").innerHTML = `
           <span class="badge ${badge}">${esc(ev.status_label)}</span>
+          <span class="badge badge-teal" style="margin-left:6px;">Case: ${esc(res.case_reference || ("JM-CASE-" + res.case_id))}</span>
           <p style="margin-top:10px;">${esc(ev.recommended_action)}</p>
           <div class="alert alert-warn">${esc(ev.disclaimer)}</div>
           <div style="margin-top:12px; display:flex; gap:8px; flex-wrap:wrap;">
@@ -688,10 +705,16 @@
 
     if (AFC.hasBackendConfigured() && liveSchemesCache) {
       try {
-        const res = await AFC.api("/api/checklists/generate", {
+        const res = await AFC.api("/api/checklist/generate", {
           method: "POST",
           body: JSON.stringify({ scheme_id: sid }),
         });
+        const avail = res.items.filter((i) => i.status === "available").length;
+        const tot = res.items.length;
+        if (document.getElementById("stChkSummary")) {
+          document.getElementById("stChkSummary").textContent = `${avail} of ${tot} documents marked Available`;
+          document.getElementById("stChkBar").style.width = tot ? `${Math.round((avail / tot) * 100)}%` : "0%";
+        }
         document.getElementById("chkBodyStatic").innerHTML = res.items.map((item) => `
           <tr>
             <td><strong>${esc(item.document_name)}</strong></td>
@@ -711,6 +734,11 @@
 
     const s = FALLBACK_SCHEMES.find((x) => x.id === sid) || FALLBACK_SCHEMES[0];
     const savedState = JSON.parse(localStorage.getItem("jm_chk_" + s.id) || "{}");
+    const availLocal = s.documents.filter((d) => (savedState[d.name] || "missing") === "available").length;
+    if (document.getElementById("stChkSummary")) {
+      document.getElementById("stChkSummary").textContent = `${availLocal} of ${s.documents.length} documents marked Available`;
+      document.getElementById("stChkBar").style.width = s.documents.length ? `${Math.round((availLocal / s.documents.length) * 100)}%` : "0%";
+    }
     document.getElementById("chkBodyStatic").innerHTML = s.documents.map((d) => {
       const st = savedState[d.name] || "missing";
       return `
@@ -838,12 +866,12 @@
       return;
     }
     try {
-      const res = await AFC.api("/api/feedback", {
+      const res = await AFC.api("/api/support/tickets", {
         method: "POST",
         body: JSON.stringify({
-          feedback_type: "human_assistance",
           contact_info: document.getElementById("stAssistContact").value,
-          comment: document.getElementById("stAssistMsg").value,
+          subject: "Citizen Assistance Request",
+          description: document.getElementById("stAssistMsg").value,
         }),
       });
       e.target.reset();
@@ -861,7 +889,7 @@
       return;
     }
     try {
-      const res = await AFC.api("/api/tickets");
+      const res = await AFC.api("/api/support/tickets");
       el.innerHTML = res.tickets.length
         ? res.tickets.map((t) => `<div style="padding:6px 0; border-bottom:1px solid var(--border);"><strong>${esc(t.ticket_code)}</strong> (${esc(t.status)}) — ${esc(t.comment)}</div>`).join("")
         : "No assistance tickets submitted yet.";

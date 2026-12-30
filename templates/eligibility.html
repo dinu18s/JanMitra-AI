@@ -23,6 +23,13 @@
         </div>
 
         <form id="eligForm" onsubmit="submitEligibility(event)">
+          <div id="eligProgressWrap" style="margin-bottom:12px;">
+            <div style="display:flex; justify-content:space-between; font-size:0.84rem; font-weight:600; margin-bottom:4px;">
+              <span>Question Progress</span>
+              <span id="eligProgressLabel">0 of 0 answered</span>
+            </div>
+            <div class="noise-meter" style="height:8px;"><div id="eligProgressBar" class="noise-meter-bar" style="width:0%;"></div></div>
+          </div>
           <div id="dynamicQuestions"></div>
           <button type="submit" class="btn btn-primary" style="width:100%; margin-top:10px;">Compare Against Published Criteria</button>
         </form>
@@ -67,6 +74,17 @@
         </div>
       `;
     }).join("");
+    document.querySelectorAll(".elig-field").forEach((el) => el.addEventListener("change", updateEligProgress));
+    document.querySelectorAll(".elig-field").forEach((el) => el.addEventListener("input", updateEligProgress));
+    updateEligProgress();
+  }
+
+  function updateEligProgress() {
+    const fields = Array.from(document.querySelectorAll(".elig-field"));
+    const answered = fields.filter((f) => f.value.trim() !== "").length;
+    const total = fields.length;
+    document.getElementById("eligProgressLabel").textContent = `${answered} of ${total} answered`;
+    document.getElementById("eligProgressBar").style.width = total ? `${Math.round((answered / total) * 100)}%` : "0%";
   }
 
   async function submitEligibility(e) {
@@ -105,6 +123,7 @@
     out.innerHTML = `
       <div style="margin-bottom:12px;">
         <span class="badge ${badgeClass}" style="font-size:0.9rem;">Status: ${AFC.escapeHtml(ev.status_label)}</span>
+        <span class="badge badge-teal" style="margin-left:6px;">Case: ${AFC.escapeHtml(res.case_reference || ('JM-CASE-' + res.case_id))}</span>
       </div>
       <p>${AFC.escapeHtml(ev.recommended_action)}</p>
       ${matchedHtml ? `<h4>Criteria Appearing to Match</h4><ul>${matchedHtml}</ul>` : ""}

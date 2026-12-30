@@ -121,6 +121,8 @@ def evaluate_scheme_eligibility(
         recommended_action=result["recommended_action"],
     )
     db.add(case)
+    db.flush()
+    case.case_reference = f"JM-CASE-{case.id:04d}"
     db.commit()
     db.refresh(case)
 
@@ -130,6 +132,7 @@ def evaluate_scheme_eligibility(
 
     return {
         "case_id": case.id,
+        "case_reference": case.case_reference,
         "evaluation": result,
         "recommendations": recommendations,
         "checklist": [
@@ -147,6 +150,17 @@ def evaluate_scheme_eligibility(
     }
 
 
+@router.post("/eligibility/check")
+def check_eligibility_alias(
+    payload: EligibilityEvalRequest,
+    request: Request,
+    user: Optional[User] = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    return evaluate_scheme_eligibility(payload=payload, request=request, user=user, db=db)
+
+
+@router.post("/checklist/generate")
 @router.post("/checklists/generate")
 def generate_checklist(
     payload: ChecklistGenerateRequest,
@@ -377,3 +391,89 @@ async def ocr_document_assistant(file: UploadFile = File(...)):
         "available": False,
         "reason": "Image/PDF OCR is currently unavailable because no Vision/OCR API key (LLM_API_KEY with LLM_PROVIDER=gemini) is configured on the backend. Upload a .txt text sample or configure LLM_API_KEY in .env.",
     }
+
+
+class CreateCaseRequest(BaseModel):
+    scheme_id: int
+    profile: dict[str, Any] = {}
+    conversation_id: Optional[int] = None
+
+
+class PdfReportRequest(BaseModel):
+    case_id: Optional[int] = None
+    scheme_id: Optional[int] = None
+    report_type: str = "case_file"  # case_file, checklist, guidance
+
+
+@router.post("/cases")
+def create_service_case(
+    payload: CreateCaseRequest,
+    request: Request,
+    user: Optional[User] = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    return evaluate_scheme_eligibility(
+        payload=EligibilityEvalRequest(
+            scheme_id=payload.scheme_id,
+            profile=payload.profile,
+            conversation_id=payload.conversation_id,
+        ),
+        request=request,
+        user=user,
+        db=db,
+    )
+
+
+@router.get("/cases")
+def list_service_cases(
+    request: Request,
+    user: Optional[User] = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    sid = get_session_token(request)
+    q = db.query(ServiceCase)
+    if user:
+        q = q.filter(ServiceCase.user_id == user.id)
+    else:
+        q = q.filter(ServiceCase.session_token == sid, ServiceCase.user_id.is_(None))
+    rows = q.order_by(ServiceCase.updated_at.desc()).limit(25).all()
+    return {
+        "cases": [
+            {
+                "id": sc.id,
+                "case_reference": sc.case_reference or f"JM-CASE-{sc.id:04d}",
+                "scheme_id": sc.scheme_id,
+                "scheme_title": sc.scheme.title if sc.scheme else "",
+                "eligibility_status": sc.eligibility_status,
+                "recommended_action": sc.recommended_action,
+                "pdf_url": f"/api/cases/{sc.id}/pdf",
+                "created_at": sc.created_at.isoformat() if sc.created_at else None,
+            }
+            for sc in rows
+        ]
+    }
+
+
+@router.post("/reports/pdf")
+def generate_pdf_report(
+    payload: PdfReportRequest,
+    request: Request,
+    user: Optional[User] = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    if payload.case_id:
+        return download_case_file_pdf(case_id=payload.case_id, request=request, user=user, db=db)
+    if payload.scheme_id:
+        if payload.report_type == "checklist":
+            return download_checklist_pdf(scheme_id=payload.scheme_id, request=request, user=user, db=db)
+        if payload.report_type == "guidance":
+            return download_guidance_pdf(scheme_id=payload.scheme_id, db=db)
+        # Create a case on the fly if report_type == case_file with scheme_id only
+        created = create_service_case(
+            payload=CreateCaseRequest(scheme_id=payload.scheme_id, profile={}),
+            request=request,
+            user=user,
+            db=db,
+        )
+        return download_case_file_pdf(case_id=created["case_id"], request=request, user=user, db=db)
+    raise HTTPException(status_code=400, detail="Either case_id or scheme_id is required.")

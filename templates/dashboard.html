@@ -110,7 +110,7 @@
     document.getElementById("dashCases").innerHTML = d.service_cases.length
       ? d.service_cases.map((sc) => `
         <div style="padding:8px 0; border-bottom:1px solid var(--border);">
-          <strong>${AFC.escapeHtml(sc.scheme_title)}</strong>
+          <strong>${AFC.escapeHtml(sc.case_reference || ('JM-CASE-' + sc.id))}</strong> • ${AFC.escapeHtml(sc.scheme_title)}
           <span class="badge badge-teal">${AFC.escapeHtml(sc.eligibility_status.replace(/_/g, ' '))}</span>
           <div style="margin-top:6px; display:flex; gap:6px;">
             <a href="/api/cases/${sc.id}/pdf" class="btn btn-sm btn-secondary">📄 Download Case PDF</a>

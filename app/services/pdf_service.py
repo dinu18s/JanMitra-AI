@@ -40,7 +40,7 @@ def _save_and_bytes(story: list, filename: str) -> tuple[bytes, str]:
 def build_checklist_pdf(scheme: GovernmentScheme, items: list[UserChecklist]) -> tuple[bytes, str]:
     st = _styles()
     story = [
-        Paragraph("AI FOR CITIZEN — PERSONALIZED DOCUMENT CHECKLIST", st["BrandTitle"]),
+        Paragraph("JANMITRA AI — PERSONALIZED DOCUMENT CHECKLIST", st["BrandTitle"]),
         Paragraph(f"Scheme: {scheme.title} ({scheme.scheme_code})", st["BrandSub"]),
         Paragraph(f"Generated on: {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M UTC')} | Last Verified: {scheme.last_verified_date}", st["BodySmall"]),
         Spacer(1, 8),
@@ -87,7 +87,7 @@ def build_checklist_pdf(scheme: GovernmentScheme, items: list[UserChecklist]) ->
 def build_application_guidance_pdf(scheme: GovernmentScheme) -> tuple[bytes, str]:
     st = _styles()
     story = [
-        Paragraph("AI FOR CITIZEN — STEP-BY-STEP APPLICATION GUIDE", st["BrandTitle"]),
+        Paragraph("JANMITRA AI — STEP-BY-STEP APPLICATION GUIDE", st["BrandTitle"]),
         Paragraph(f"{scheme.title} ({scheme.scheme_code})", st["BrandSub"]),
         Paragraph("1. Scheme Introduction", st["SectionHdr"]),
         Paragraph(scheme.description, st["BodySmall"]),
@@ -133,10 +133,11 @@ def build_case_file_pdf(
     checklist: list[UserChecklist],
 ) -> tuple[bytes, str]:
     st = _styles()
+    ref_code = case.case_reference or f"JM-CASE-{case.id:04d}"
     story = [
-        Paragraph("AI FOR CITIZEN — SERVICE-READINESS CASE FILE", st["BrandTitle"]),
-        Paragraph(f"Case #{case.id} | Pathway: {scheme.title} ({scheme.scheme_code})", st["BrandSub"]),
-        Paragraph(f"Generated: {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M UTC')} | Status: {case.eligibility_status.replace('_', ' ').title()}", st["BodySmall"]),
+        Paragraph("JANMITRA AI — SERVICE-READINESS CASE FILE", st["BrandTitle"]),
+        Paragraph(f"Case Reference: {ref_code} | Pathway: {scheme.title} ({scheme.scheme_code})", st["BrandSub"]),
+        Paragraph(f"Generated: {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M UTC')} | Guidance Status: {case.eligibility_status.replace('_', ' ').title()}", st["BodySmall"]),
         Spacer(1, 6),
         Paragraph("1. Citizen-Provided Information (Relevant to Journey)", st["SectionHdr"]),
     ]
@@ -154,15 +155,19 @@ def build_case_file_pdf(
     else:
         story.append(Paragraph("No profile fields recorded yet.", st["BodySmall"]))
 
-    story.append(Paragraph("2. Informational Eligibility Comparison", st["SectionHdr"]))
+    story.append(Paragraph("2. Potential Scheme Match & Published Eligibility Criteria", st["SectionHdr"]))
+    story.append(Paragraph(f"<b>Selected / Potential Match:</b> {scheme.title} ({scheme.official_url})", st["BodySmall"]))
+    for c in scheme.criteria:
+        story.append(Paragraph(f"• <b>{c.label}:</b> {c.explanation}", st["BodySmall"]))
     for m in matched:
-        story.append(Paragraph(f"✓ <b>{m.get('label')}:</b> Appears to match ({m.get('provided_value')})", st["BodySmall"]))
+        story.append(Paragraph(f"✓ <b>Matched ({m.get('label')}):</b> {m.get('provided_value')}", st["BodySmall"]))
+
     if missing:
         story.append(Paragraph("3. Missing / Unverified Information", st["SectionHdr"]))
         for ms in missing:
             story.append(Paragraph(f"• <b>{ms.get('label')}:</b> {ms.get('prompt')}", st["BodySmall"]))
 
-    story.append(Paragraph("4. Personalized Document Checklist", st["SectionHdr"]))
+    story.append(Paragraph("4. Required Documents & Checklist Status", st["SectionHdr"]))
     if checklist:
         chk_rows = [["Document", "Status"]] + [[c.document_name, c.status.replace("_", " ").title()] for c in checklist]
         ct = Table(chk_rows, colWidths=[330, 180])
@@ -177,15 +182,15 @@ def build_case_file_pdf(
         for d in scheme.required_documents:
             story.append(Paragraph(f"• {d.document_name}", st["BodySmall"]))
 
-    story.append(Paragraph("5. Supporting Approved Sources & Next Action", st["SectionHdr"]))
+    story.append(Paragraph("5. Supporting Approved Sources & Recommended Next Actions", st["SectionHdr"]))
     story.append(Paragraph(f"<b>Source:</b> {scheme.source.title if scheme.source else 'Approved Reference'} ({scheme.official_url})", st["BodySmall"]))
     story.append(Paragraph(f"<b>Last Verified:</b> {scheme.last_verified_date}", st["BodySmall"]))
     story.append(Paragraph(f"<b>Recommended Next Step:</b> {case.recommended_action}", st["BodySmall"]))
     story.append(Spacer(1, 10))
     story.append(Paragraph(
         "OFFICIAL DISCLAIMER: This Service-Readiness Case File is an informational preparation report only. "
-        "AI for Citizen does not make official government eligibility decisions or submit official applications on your behalf.",
+        "JanMitra AI does not make official government eligibility decisions or submit official applications on your behalf.",
         st["DisclaimerBox"],
     ))
-    fname = f"case_file_{case.id}_{scheme.scheme_code}.pdf"
+    fname = f"case_file_{ref_code}_{scheme.scheme_code}.pdf"
     return _save_and_bytes(story, fname)

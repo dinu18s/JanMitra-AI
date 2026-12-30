@@ -128,6 +128,19 @@ def list_schemes(
     }
 
 
+@router.get("/schemes/search")
+def search_schemes_endpoint(
+    q: str = Query(default="", description="Natural language or keyword query"),
+    category: str = Query(default="", description="Category slug"),
+    state: str = Query(default="", description="State filter"),
+    audience: str = Query(default="", description="Target audience filter"),
+    sort: str = Query(default="relevance", pattern="^(relevance|popularity|newest|title)$"),
+    db: Session = Depends(get_db),
+    user: Optional[User] = Depends(get_current_user),
+):
+    return list_schemes(q=q, category=category, state=state, audience=audience, sort=sort, db=db, user=user)
+
+
 @router.get("/schemes/{scheme_id}")
 def get_scheme_detail(
     scheme_id: int,

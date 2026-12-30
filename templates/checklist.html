@@ -23,7 +23,8 @@
     </div>
 
     <div class="card">
-      <div id="checklistSummary" style="margin-bottom:14px; font-weight:700;"></div>
+      <div id="checklistSummary" style="margin-bottom:8px; font-weight:700;"></div>
+      <div class="noise-meter" style="height:8px; margin-bottom:14px;"><div id="checklistCompletionBar" class="noise-meter-bar" style="width:0%;"></div></div>
       <div class="table-wrap">
         <table class="data-table">
           <thead>
@@ -67,8 +68,10 @@
     const avail = data.items.filter((i) => i.status === "available").length;
     const missing = data.items.filter((i) => i.status === "missing").length;
     const ver = data.items.filter((i) => i.status === "needs_verification").length;
+    const total = data.items.length;
     document.getElementById("checklistSummary").textContent =
-      `${data.scheme_title}: ${avail} Available • ${missing} Missing • ${ver} Needs Verification`;
+      `${data.scheme_title}: ${avail} of ${total} Ready • ${missing} Missing • ${ver} Needs Verification`;
+    document.getElementById("checklistCompletionBar").style.width = total ? `${Math.round((avail / total) * 100)}%` : "0%";
 
     document.getElementById("checklistTbody").innerHTML = data.items.map((item) => `
       <tr>

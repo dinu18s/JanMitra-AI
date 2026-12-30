@@ -210,6 +210,7 @@ class ServiceCase(Base):
     __tablename__ = "service_cases"
 
     id = Column(Integer, primary_key=True, index=True)
+    case_reference = Column(String(40), unique=True, nullable=True, index=True)
     user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=True, index=True)
     session_token = Column(String(100), nullable=False, index=True)
     scheme_id = Column(Integer, ForeignKey("government_schemes.id", ondelete="CASCADE"), nullable=False)
@@ -335,3 +336,21 @@ class SystemErrorLog(Base):
     message = Column(Text, nullable=False)
     resolved = Column(Boolean, default=False, nullable=False)
     created_at = Column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+
+# 16. Support Tickets (Human Assistance Ticket Tracking)
+class SupportTicket(Base):
+    __tablename__ = "support_tickets"
+
+    id = Column(Integer, primary_key=True, index=True)
+    ticket_code = Column(String(40), unique=True, nullable=False, index=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
+    session_token = Column(String(100), nullable=False, index=True)
+    scheme_id = Column(Integer, ForeignKey("government_schemes.id", ondelete="SET NULL"), nullable=True)
+    contact_info = Column(String(160), nullable=False)
+    subject = Column(String(200), default="Citizen Assistance Request", nullable=False)
+    description = Column(Text, nullable=False)
+    status = Column(String(30), default="open", nullable=False)  # open, in_progress, resolved
+    admin_notes = Column(Text, nullable=True)
+    created_at = Column(DateTime(timezone=True), default=utcnow, nullable=False)
+    updated_at = Column(DateTime(timezone=True), default=utcnow, onupdate=utcnow, nullable=False)

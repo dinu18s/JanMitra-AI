@@ -131,6 +131,14 @@
     <div id="langsTab" class="admin-tab" style="display:none;">
       <div class="grid grid-2">
         <div class="card">
+          <h2 style="margin-top:0;">Manage Categories</h2>
+          <form onsubmit="createAdminCategory(event)" style="display:flex; gap:6px; margin-bottom:10px;">
+            <input id="newCatName" class="form-control" placeholder="New Category Name" required>
+            <button type="submit" class="btn btn-sm btn-secondary">Add</button>
+          </form>
+          <div id="adminCatsBody"></div>
+        </div>
+        <div class="card">
           <h2 style="margin-top:0;">Supported Languages</h2>
           <div id="adminLangsBody"></div>
         </div>
@@ -143,8 +151,12 @@
 
     <!-- Feedback Tab -->
     <div id="feedbackTab" class="admin-tab" style="display:none;">
+      <div class="card" style="margin-bottom:18px;">
+        <h2 style="margin-top:0;">Human Assistance Support Tickets</h2>
+        <div class="table-wrap"><table class="data-table"><thead><tr><th>Ticket</th><th>Contact</th><th>Description</th><th>Status</th><th>Action</th></tr></thead><tbody id="adminTicketsBody"></tbody></table></div>
+      </div>
       <div class="card">
-        <h2 style="margin-top:0;">User Feedback &amp; Human Assistance Queue</h2>
+        <h2 style="margin-top:0;">User Feedback &amp; Accuracy Reports</h2>
         <div class="table-wrap"><table class="data-table"><thead><tr><th>Type</th><th>Rating</th><th>Comment</th><th>Contact</th><th>Status</th><th>Action</th></tr></thead><tbody id="adminFeedbackBody"></tbody></table></div>
       </div>
     </div>
@@ -167,7 +179,7 @@
   }
 
   async function loadAdminAll() {
-    const [ov, sc, sr, ln, us, fb, lg, ev] = await Promise.all([
+    const [ov, sc, sr, ln, us, fb, lg, ev, ct, tk] = await Promise.all([
       AFC.api("/api/admin/overview"),
       AFC.api("/api/admin/schemes"),
       AFC.api("/api/admin/sources"),
@@ -176,7 +188,28 @@
       AFC.api("/api/admin/feedback"),
       AFC.api("/api/admin/logs"),
       AFC.api("/api/admin/ai-evaluation"),
+      AFC.api("/api/admin/categories"),
+      AFC.api("/api/admin/tickets"),
     ]);
+
+    document.getElementById("adminCatsBody").innerHTML = ct.categories.map((c) => `
+      <div style="display:flex; justify-content:space-between; padding:6px 0; border-bottom:1px solid var(--border);">
+        <span>${AFC.escapeHtml(c.name)}</span>
+        <button type="button" class="btn btn-sm btn-outline" onclick="delAdminCat(${c.id})">✕</button>
+      </div>
+    `).join("");
+
+    document.getElementById("adminTicketsBody").innerHTML = tk.tickets.map((t) => `
+      <tr>
+        <td><strong>${AFC.escapeHtml(t.ticket_code)}</strong></td>
+        <td>${AFC.escapeHtml(t.contact_info)}</td>
+        <td>${AFC.escapeHtml(t.description)}</td>
+        <td><span class="badge badge-teal">${AFC.escapeHtml(t.status)}</span></td>
+        <td>
+          <button type="button" class="btn btn-sm btn-secondary" onclick="updateAdminTicket(${t.id}, 'resolved')">Resolve</button>
+        </td>
+      </tr>
+    `).join("") || "<tr><td colspan='5'>No support tickets yet.</td></tr>";
 
     const e = ev.evaluation;
     document.getElementById("aiEvalGrid").innerHTML = [
@@ -337,6 +370,29 @@
 
   async function resolveFeedback(id) {
     await AFC.api(`/api/admin/feedback/${id}`, { method: "PATCH", body: JSON.stringify({ status: "resolved" }) });
+    loadAdminAll();
+  }
+
+  async function createAdminCategory(e) {
+    e.preventDefault();
+    try {
+      await AFC.api("/api/admin/categories", { method: "POST", body: JSON.stringify({ name: document.getElementById("newCatName").value }) });
+      e.target.reset();
+      AFC.showToast("Category added.");
+      loadAdminAll();
+    } catch (err) { AFC.showToast(err.message, true); }
+  }
+
+  async function delAdminCat(id) {
+    try {
+      await AFC.api(`/api/admin/categories/${id}`, { method: "DELETE" });
+      loadAdminAll();
+    } catch (err) { AFC.showToast(err.message, true); }
+  }
+
+  async function updateAdminTicket(id, status) {
+    await AFC.api(`/api/admin/tickets/${id}`, { method: "PATCH", body: JSON.stringify({ status }) });
+    AFC.showToast("Ticket updated.");
     loadAdminAll();
   }
 

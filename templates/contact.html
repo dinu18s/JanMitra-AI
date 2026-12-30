@@ -75,7 +75,7 @@
 <script>
   async function loadTickets() {
     try {
-      const res = await AFC.api("/api/tickets");
+      const res = await AFC.api("/api/support/tickets");
       const el = document.getElementById("myTicketsList");
       el.innerHTML = res.tickets.length
         ? res.tickets.map((t) => `<div style="padding:8px 0; border-bottom:1px solid var(--border);"><strong>${AFC.escapeHtml(t.ticket_code)}</strong> <span class="badge badge-teal">${AFC.escapeHtml(t.status)}</span> — ${AFC.escapeHtml(t.comment)}</div>`).join("")
@@ -86,13 +86,13 @@
   async function submitAssist(e) {
     e.preventDefault();
     const sid = document.getElementById("assistScheme").value;
-    const res = await AFC.api("/api/feedback", {
+    const res = await AFC.api("/api/support/tickets", {
       method: "POST",
       body: JSON.stringify({
-        feedback_type: "human_assistance",
         scheme_id: sid ? Number(sid) : null,
         contact_info: document.getElementById("assistContact").value,
-        comment: document.getElementById("assistComment").value,
+        subject: "Citizen Assistance Request",
+        description: document.getElementById("assistComment").value,
       }),
     });
     e.target.reset();

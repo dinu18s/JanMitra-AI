@@ -95,6 +95,7 @@ def health():
 app.include_router(auth.router)
 app.include_router(schemes.router)
 app.include_router(assistant.router)
+app.include_router(assistant.compat_router)
 app.include_router(cases.router)
 app.include_router(dashboard.router)
 app.include_router(admin.router)

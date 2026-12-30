@@ -652,6 +652,7 @@ async def process_chat_turn(
 
     # Persist/update ServiceCase & personalized Document Checklist when journey completes (or has progress)
     case_id = None
+    case_ref = None
     checklist_items = []
     if not next_question or len(profile) >= 2:
         existing_case = (
@@ -686,7 +687,9 @@ async def process_chat_turn(
             )
             db.add(case_obj)
             db.flush()
+            case_obj.case_reference = f"JM-CASE-{case_obj.id:04d}"
         case_id = case_obj.id
+        case_ref = case_obj.case_reference or f"JM-CASE-{case_obj.id:04d}"
         db.commit()
         checklist_items = generate_or_sync_checklist(
             db,
@@ -716,6 +719,7 @@ async def process_chat_turn(
         "collected_profile": profile,
         "eligibility_preview": elig_preview,
         "case_id": case_id,
+        "case_reference": case_ref if case_id else None,
         "case_file_pdf_url": f"/api/cases/{case_id}/pdf" if case_id else None,
         "checklist_url": f"/checklist?scheme_id={active_scheme.id}",
         "application_guidance_url": f"/apply/{active_scheme.id}",

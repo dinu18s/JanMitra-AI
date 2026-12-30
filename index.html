@@ -5,10 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="description" content="JanMitra AI — Your voice-powered guide to government schemes, eligibility, and documents.">
   <title>JanMitra AI — Your Voice-Powered Guide to Government Schemes</title>
-  <link rel="stylesheet" href="./static/css/styles.css?v=20261230">
-  <script src="./static/js/app.js?v=20261230" defer></script>
-  <script src="./static/js/voice.js?v=20261230" defer></script>
-  <script src="./static/js/static_site.js?v=20261230" defer></script>
+  <link rel="stylesheet" href="./static/css/styles.css?v=20261230b">
+  <script src="./static/js/app.js?v=20261230b" defer></script>
+  <script src="./static/js/voice.js?v=20261230b" defer></script>
+  <script src="./static/js/static_site.js?v=20261230b" defer></script>
 </head>
 <body>
   <a href="#mainContent" class="skip-link">Skip to main content</a>
@@ -184,7 +184,7 @@
         <div class="container">
           <h1>Explore Government Schemes</h1>
           <div class="card" style="margin-bottom:18px;">
-            <div class="grid grid-3">
+            <div class="grid grid-4">
               <input id="sQuery" class="form-control" placeholder="Search schemes naturally..." oninput="renderSchemesGrid()">
               <select id="sCat" class="form-control" onchange="renderSchemesGrid()">
                 <option value="">All Categories</option>
@@ -197,8 +197,26 @@
                 <option value="health-and-public-welfare">Health and Public Welfare</option>
                 <option value="housing-schemes">Housing Schemes</option>
               </select>
-              <button type="button" class="btn btn-outline" onclick="document.getElementById('sQuery').value=''; document.getElementById('sCat').value=''; renderSchemesGrid();">Reset Filters</button>
+              <select id="sState" class="form-control" onchange="renderSchemesGrid()">
+                <option value="">All India / Any State</option>
+                <option value="Telangana">Telangana</option>
+                <option value="Andhra Pradesh">Andhra Pradesh</option>
+                <option value="Tamil Nadu">Tamil Nadu</option>
+                <option value="Karnataka">Karnataka</option>
+                <option value="Maharashtra">Maharashtra</option>
+                <option value="Kerala">Kerala</option>
+                <option value="West Bengal">West Bengal</option>
+              </select>
+              <select id="sAudience" class="form-control" onchange="renderSchemesGrid()">
+                <option value="">All Beneficiaries</option>
+                <option value="Students">Students</option>
+                <option value="Farmers">Farmers</option>
+                <option value="Senior">Senior Citizens</option>
+                <option value="Women">Women / Girl Students</option>
+                <option value="Job">Job Seekers</option>
+              </select>
             </div>
+            <div style="margin-top:10px;"><button type="button" class="btn btn-sm btn-outline" onclick="document.getElementById('sQuery').value=''; document.getElementById('sCat').value=''; document.getElementById('sState').value=''; document.getElementById('sAudience').value=''; renderSchemesGrid();">Reset Filters</button></div>
           </div>
           <div id="schemesCountStatic" style="margin-bottom:12px; font-weight:600;"></div>
           <div id="schemesGridStatic" class="grid grid-3"></div>
@@ -222,6 +240,12 @@
               <select id="eligSchemeSelStatic" class="form-control" onchange="renderEligibilityForm()"></select>
             </div>
             <form onsubmit="evaluateStaticEligibility(event)">
+              <div style="margin-bottom:10px;">
+                <div style="display:flex; justify-content:space-between; font-size:0.84rem; font-weight:600;">
+                  <span>Question Progress</span><span id="stEligProgLabel">0 of 0 answered</span>
+                </div>
+                <div class="noise-meter"><div id="stEligProgBar" class="noise-meter-bar" style="width:0%;"></div></div>
+              </div>
               <div id="eligQuestionsStatic"></div>
               <button type="submit" class="btn btn-primary">Compare Criteria</button>
             </form>
@@ -243,6 +267,10 @@
             </div>
           </div>
           <div class="card" style="margin-bottom:16px;"><select id="chkSchemeSelStatic" class="form-control" onchange="renderChecklist()"></select></div>
+          <div class="card" style="margin-bottom:16px;">
+            <div id="stChkSummary" style="font-weight:700; margin-bottom:6px;">Document Readiness</div>
+            <div class="noise-meter"><div id="stChkBar" class="noise-meter-bar" style="width:0%;"></div></div>
+          </div>
           <div class="card table-wrap"><table class="data-table"><thead><tr><th>Document</th><th>Why Needed &amp; Prep</th><th>Status</th></tr></thead><tbody id="chkBodyStatic"></tbody></table></div>
           <div class="card no-print" style="margin-top:16px;">
             <h2 style="margin-top:0;">Document OCR Assistant</h2>

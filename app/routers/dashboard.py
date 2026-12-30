@@ -10,6 +10,7 @@ from app.models import (
     Notification,
     SavedScheme,
     ServiceCase,
+    SupportTicket,
     User,
     UserChecklist,
     UserFeedback,
@@ -75,6 +76,7 @@ def get_dashboard_data(
         "service_cases": [
             {
                 "id": sc.id,
+                "case_reference": sc.case_reference or f"JM-CASE-{sc.id:04d}",
                 "scheme_id": sc.scheme_id,
                 "scheme_title": sc.scheme.title if sc.scheme else "",
                 "eligibility_status": sc.eligibility_status,
@@ -172,6 +174,46 @@ def submit_feedback(
     }
 
 
+class SupportTicketCreateRequest(BaseModel):
+    scheme_id: Optional[int] = None
+    contact_info: str = Field(min_length=3, max_length=160)
+    subject: str = Field(default="Citizen Assistance Request", max_length=200)
+    description: str = Field(min_length=3, max_length=2000)
+
+
+@router.post("/support/tickets")
+def create_support_ticket(
+    payload: SupportTicketCreateRequest,
+    request: Request,
+    user: Optional[User] = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    sid = get_session_token(request)
+    ticket = SupportTicket(
+        ticket_code="TKT-PENDING",
+        user_id=user.id if user else None,
+        session_token=sid,
+        scheme_id=payload.scheme_id,
+        contact_info=payload.contact_info.strip(),
+        subject=payload.subject.strip(),
+        description=payload.description.strip(),
+        status="open",
+    )
+    db.add(ticket)
+    db.flush()
+    ticket.ticket_code = f"TKT-{ticket.id:04d}"
+    db.commit()
+    db.refresh(ticket)
+    return {
+        "id": ticket.id,
+        "ticket_code": ticket.ticket_code,
+        "status": ticket.status,
+        "subject": ticket.subject,
+        "message": f"Support ticket {ticket.ticket_code} created for human assistance.",
+    }
+
+
+@router.get("/support/tickets")
 @router.get("/tickets")
 def list_my_tickets(
     request: Request,
@@ -179,26 +221,40 @@ def list_my_tickets(
     db: Session = Depends(get_db),
 ):
     sid = get_session_token(request)
-    q = db.query(UserFeedback).filter(UserFeedback.feedback_type == "human_assistance")
+    tq = db.query(SupportTicket)
+    fq = db.query(UserFeedback).filter(UserFeedback.feedback_type == "human_assistance")
     if user:
-        q = q.filter(UserFeedback.user_id == user.id)
+        tq = tq.filter(SupportTicket.user_id == user.id)
+        fq = fq.filter(UserFeedback.user_id == user.id)
     else:
-        q = q.filter(UserFeedback.session_token == sid, UserFeedback.user_id.is_(None))
-    rows = q.order_by(UserFeedback.created_at.desc()).limit(25).all()
-    return {
-        "tickets": [
-            {
-                "id": r.id,
-                "ticket_code": f"TKT-{r.id:04d}",
-                "scheme_id": r.scheme_id,
-                "contact_info": r.contact_info,
-                "comment": r.comment,
-                "status": r.status,
-                "created_at": r.created_at.isoformat() if r.created_at else None,
-            }
-            for r in rows
-        ]
-    }
+        tq = tq.filter(SupportTicket.session_token == sid, SupportTicket.user_id.is_(None))
+        fq = fq.filter(UserFeedback.session_token == sid, UserFeedback.user_id.is_(None))
+
+    tickets = [
+        {
+            "id": t.id,
+            "ticket_code": t.ticket_code,
+            "scheme_id": t.scheme_id,
+            "contact_info": t.contact_info,
+            "subject": t.subject,
+            "comment": t.description,
+            "status": t.status,
+            "created_at": t.created_at.isoformat() if t.created_at else None,
+        }
+        for t in tq.order_by(SupportTicket.created_at.desc()).limit(25).all()
+    ]
+    for r in fq.order_by(UserFeedback.created_at.desc()).limit(25).all():
+        tickets.append({
+            "id": r.id,
+            "ticket_code": f"TKT-FB-{r.id:04d}",
+            "scheme_id": r.scheme_id,
+            "contact_info": r.contact_info,
+            "subject": "Human Assistance Request",
+            "comment": r.comment,
+            "status": r.status,
+            "created_at": r.created_at.isoformat() if r.created_at else None,
+        })
+    return {"tickets": tickets}
 
 
 @router.delete("/conversations")

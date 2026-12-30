@@ -19,6 +19,7 @@ from app.models import (
     SchemeCategory,
     ServiceCase,
     SupportedLanguage,
+    SupportTicket,
     SystemErrorLog,
     User,
     UserFeedback,
@@ -713,3 +714,108 @@ def admin_ai_evaluation(admin: User = Depends(require_admin), db: Session = Depe
             "language_distribution": lang_dist,
         }
     }
+
+
+class CategoryCreateRequest(BaseModel):
+    name: str = Field(min_length=2, max_length=100)
+    description: str = ""
+    icon: str = "shield"
+    display_order: int = 10
+
+
+class TicketStatusUpdateRequest(BaseModel):
+    status: str = Field(pattern="^(open|in_progress|resolved)$")
+    admin_notes: Optional[str] = None
+
+
+@router.get("/categories")
+def admin_list_categories(admin: User = Depends(require_admin), db: Session = Depends(get_db)):
+    cats = db.query(SchemeCategory).order_by(SchemeCategory.display_order.asc()).all()
+    return {
+        "categories": [
+            {"id": c.id, "name": c.name, "slug": c.slug, "description": c.description, "icon": c.icon, "display_order": c.display_order}
+            for c in cats
+        ]
+    }
+
+
+@router.post("/categories", status_code=status.HTTP_201_CREATED)
+def admin_create_category(
+    payload: CategoryCreateRequest,
+    request: Request,
+    admin: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    slug = "".join(ch if ch.isalnum() else "-" for ch in payload.name.lower()).strip("-")
+    if db.query(SchemeCategory).filter((SchemeCategory.name == payload.name.strip()) | (SchemeCategory.slug == slug)).first():
+        raise HTTPException(status_code=409, detail="Category already exists.")
+    cat = SchemeCategory(name=payload.name.strip(), slug=slug, description=payload.description.strip(), icon=payload.icon, display_order=payload.display_order)
+    db.add(cat)
+    db.commit()
+    db.refresh(cat)
+    write_audit_log(db, actor_user_id=admin.id, actor_role="admin", action="category_created", entity_type="scheme_category", entity_id=str(cat.id), details={"name": cat.name}, ip_address=request.client.host if request.client else None)
+    return {"id": cat.id, "name": cat.name, "slug": cat.slug}
+
+
+@router.put("/categories/{cat_id}")
+def admin_update_category(cat_id: int, payload: CategoryCreateRequest, admin: User = Depends(require_admin), db: Session = Depends(get_db)):
+    cat = db.query(SchemeCategory).filter(SchemeCategory.id == cat_id).first()
+    if not cat:
+        raise HTTPException(status_code=404, detail="Category not found.")
+    cat.name = payload.name.strip()
+    cat.description = payload.description.strip()
+    cat.icon = payload.icon
+    cat.display_order = payload.display_order
+    db.commit()
+    return {"updated": True, "id": cat.id}
+
+
+@router.delete("/categories/{cat_id}")
+def admin_delete_category(cat_id: int, admin: User = Depends(require_admin), db: Session = Depends(get_db)):
+    cat = db.query(SchemeCategory).filter(SchemeCategory.id == cat_id).first()
+    if not cat:
+        raise HTTPException(status_code=404, detail="Category not found.")
+    if cat.schemes:
+        raise HTTPException(status_code=400, detail="Cannot delete category that has schemes assigned.")
+    db.delete(cat)
+    db.commit()
+    return {"deleted": True, "id": cat_id}
+
+
+@router.get("/tickets")
+def admin_list_support_tickets(admin: User = Depends(require_admin), db: Session = Depends(get_db)):
+    rows = db.query(SupportTicket).order_by(SupportTicket.created_at.desc()).limit(100).all()
+    return {
+        "tickets": [
+            {
+                "id": t.id,
+                "ticket_code": t.ticket_code,
+                "contact_info": t.contact_info,
+                "subject": t.subject,
+                "description": t.description,
+                "status": t.status,
+                "admin_notes": t.admin_notes,
+                "created_at": t.created_at.isoformat() if t.created_at else None,
+            }
+            for t in rows
+        ]
+    }
+
+
+@router.patch("/tickets/{ticket_id}")
+def admin_update_support_ticket(
+    ticket_id: int,
+    payload: TicketStatusUpdateRequest,
+    request: Request,
+    admin: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    t = db.query(SupportTicket).filter(SupportTicket.id == ticket_id).first()
+    if not t:
+        raise HTTPException(status_code=404, detail="Support ticket not found.")
+    t.status = payload.status
+    if payload.admin_notes is not None:
+        t.admin_notes = payload.admin_notes
+    db.commit()
+    write_audit_log(db, actor_user_id=admin.id, actor_role="admin", action="support_ticket_updated", entity_type="support_ticket", entity_id=str(t.id), details={"ticket_code": t.ticket_code, "status": t.status}, ip_address=request.client.host if request.client else None)
+    return {"id": t.id, "ticket_code": t.ticket_code, "status": t.status}

@@ -1,9 +1,10 @@
 import json
 from typing import Optional
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
+from app.config import settings
 from app.database import get_db
 from app.models import ChatConversation, ConversationMessage, RequiredDocument, User
 from app.security import check_rate_limit, get_current_user, get_session_token
@@ -11,6 +12,7 @@ from app.services.ai_assistant import process_chat_turn
 from app.services.checklist_service import explain_document_for_citizen
 
 router = APIRouter(prefix="/api/assistant", tags=["AI Voice Assistant"])
+compat_router = APIRouter(prefix="/api", tags=["Chat & Voice API"])
 
 
 class StartConversationRequest(BaseModel):
@@ -221,3 +223,59 @@ def explain_document(payload: ExplainDocRequest, db: Session = Depends(get_db)):
     if payload.document_id:
         doc = db.query(RequiredDocument).filter(RequiredDocument.id == payload.document_id).first()
     return {"explanation": explain_document_for_citizen(doc, payload.document_name)}
+
+
+class SpeakRequest(BaseModel):
+    text: str = Field(min_length=1, max_length=2000)
+    language: str = "en"
+
+
+VOICE_LOCALES = {
+    "en": "en-IN", "te": "te-IN", "hi": "hi-IN", "ta": "ta-IN",
+    "kn": "kn-IN", "ml": "ml-IN", "mr": "mr-IN", "bn": "bn-IN",
+}
+
+
+@compat_router.post("/chat")
+async def compat_chat(
+    payload: ChatTurnRequest,
+    request: Request,
+    user: Optional[User] = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    return await chat_turn(payload=payload, request=request, user=user, db=db)
+
+
+@compat_router.post("/voice/transcribe")
+async def voice_transcribe(
+    language: str = Form("en"),
+    audio: Optional[UploadFile] = File(default=None),
+):
+    if not audio:
+        raise HTTPException(status_code=400, detail="Audio file is required for server transcription.")
+    if not settings.LLM_API_KEY or settings.LLM_PROVIDER == "local":
+        return {
+            "available": False,
+            "fallback": "browser_web_speech",
+            "locale": VOICE_LOCALES.get(language, "en-IN"),
+            "reason": "Server speech-to-text API is not configured (set LLM_API_KEY in .env). Browser Web Speech API is active for microphone dictation.",
+        }
+    return {
+        "available": False,
+        "fallback": "browser_web_speech",
+        "locale": VOICE_LOCALES.get(language, "en-IN"),
+        "reason": "External audio file transcription adapter is unconfigured; use browser Web Speech recognition.",
+    }
+
+
+@compat_router.post("/voice/speak")
+def voice_speak(payload: SpeakRequest):
+    clean_text = payload.text.replace("*", "").replace("_", "").replace("#", "").strip()
+    return {
+        "available": True,
+        "mode": "browser_speech_synthesis",
+        "server_audio_generated": False,
+        "locale": VOICE_LOCALES.get(payload.language, "en-IN"),
+        "language": payload.language,
+        "clean_text": clean_text,
+    }
