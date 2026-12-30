@@ -4,9 +4,9 @@
 
   const UI_STRINGS = {
     en: {
-      tagline: "Your voice-powered guide to government schemes, eligibility, and documents.",
+      tagline: "JanMitra AI is a multilingual, voice-enabled platform that helps citizens discover government schemes, understand eligibility, and find required documents easily.",
       heroTitle: "Find the Right Government Schemes in Seconds",
-      heroSub: "Your voice-powered guide to government schemes, eligibility, and documents.",
+      heroSub: "JanMitra AI is a multilingual, voice-enabled platform that helps citizens discover government schemes, understand eligibility, and find required documents easily.",
       searchPlaceholder: "Ask about a scheme, e.g., housing loan, scholarship, farmer subsidy...",
       searchBtn: "Find Schemes",
       listeningPrompt: "Listening... Speak clearly in English",
@@ -22,7 +22,7 @@
       navChecklist: "Checklist",
       navApply: "Apply Guide",
       navDashboard: "My Dashboard",
-      footerNote: "JanMitra AI — Your voice-powered guide to government schemes, eligibility, and documents.",
+      footerNote: "JanMitra AI is a multilingual, voice-enabled platform that helps citizens discover government schemes, understand eligibility, and find required documents easily.",
     },
     hi: {
       tagline: "सरकारी योजनाओं, पात्रता और दस्तावेज़ों के लिए आपकी आवाज़-आधारित मार्गदर्शिका।",
