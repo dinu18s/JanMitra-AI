@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{{ page_title }}</title>
+  <link rel="stylesheet" href="/static/css/styles.css">
+  <script src="/static/js/app.js" defer></script>
+  <script src="/static/js/voice.js" defer></script>
+</head>
+<body>
+  <a href="#mainContent" class="skip-link">Skip to main content</a>
+
+  <header class="site-header" role="banner">
+    <div class="demo-ribbon">
+      Demonstration Platform • Scheme records are Admin-Approved Sample Reference Data • Not an official government decision portal
+    </div>
+    <div class="container navbar">
+      <a href="/" class="brand" aria-label="JanMitra AI Home">
+        <span class="brand-badge" aria-hidden="true">JM</span>
+        <span>JanMitra AI</span>
+      </a>
+
+      <button id="mobileMenuBtn" class="btn-icon mobile-menu-btn" type="button" aria-label="Toggle navigation menu">☰ Menu</button>
+
+      <nav id="mainNavLinks" class="nav-links" aria-label="Primary Navigation">
+        <a href="/" data-i18n="navHome" class="nav-link {% if page_name == 'home' %}active{% endif %}">Home</a>
+        <a href="/assistant" data-i18n="navAssistant" class="nav-link {% if page_name == 'assistant' %}active{% endif %}">AI Voice Assistant</a>
+        <a href="/schemes" data-i18n="navSchemes" class="nav-link {% if page_name == 'schemes' %}active{% endif %}">Explore Schemes</a>
+        <a href="/eligibility" data-i18n="navEligibility" class="nav-link {% if page_name == 'eligibility' %}active{% endif %}">Eligibility</a>
+        <a href="/checklist" data-i18n="navChecklist" class="nav-link {% if page_name == 'checklist' %}active{% endif %}">Checklist</a>
+        <a href="/application-guidance" data-i18n="navApply" class="nav-link {% if page_name == 'application_guidance' %}active{% endif %}">Apply Guide</a>
+        <a href="/dashboard" data-i18n="navDashboard" class="nav-link {% if page_name == 'dashboard' %}active{% endif %}">My Dashboard</a>
+        <div class="dropdown">
+          <button type="button" class="nav-link btn-icon" data-dropdown-btn aria-haspopup="true">More ▾</button>
+          <div class="dropdown-menu">
+            <a href="/saved" class="dropdown-item">Saved Schemes</a>
+            <a href="/about" class="dropdown-item">About Us</a>
+            <a href="/contact" class="dropdown-item">Contact &amp; Help</a>
+            {% if user and user.role == 'admin' %}
+            <a href="/admin" class="dropdown-item"><strong>Admin Dashboard</strong></a>
+            {% endif %}
+          </div>
+        </div>
+      </nav>
+
+      <div class="nav-actions">
+        <label for="globalLangSelect" class="skip-link">Preferred Language</label>
+        <select id="globalLangSelect" class="nav-select" aria-label="Select Language">
+          {% for lang in languages %}
+          <option value="{{ lang.code }}" {% if current_lang == lang.code %}selected{% endif %}>{{ lang.native_name }} ({{ lang.name }})</option>
+          {% endfor %}
+        </select>
+
+        <button type="button" class="btn-icon" onclick="AFC.toggleTheme()" title="Toggle Light/Dark Mode" aria-label="Toggle Light or Dark Mode">🌓</button>
+        <button id="accToggleBtn" type="button" class="btn-icon" title="Accessibility Options" aria-label="Accessibility Mode">♿</button>
+
+        <div class="dropdown">
+          <button type="button" class="btn-icon" data-dropdown-btn aria-label="Notifications" id="notifBellBtn">
+            🔔{% if unread_notifs > 0 %}<span class="notif-badge">{{ unread_notifs }}</span>{% endif %}
+          </button>
+          <div class="dropdown-menu" style="min-width: 280px;" id="notifDropdown">
+            <div style="padding: 6px 10px; font-weight: 700; border-bottom: 1px solid var(--border);">Verified Notifications</div>
+            <div id="notifDropdownList" style="padding: 6px 10px; font-size: 0.84rem;">
+              {% if user %}
+              <a href="/dashboard#notificationsSection" class="dropdown-item">View all notifications on Dashboard →</a>
+              {% else %}
+              <p style="margin:6px 0;">Sign in to receive saved scheme &amp; checklist notifications.</p>
+              {% endif %}
+            </div>
+          </div>
+        </div>
+
+        <div class="dropdown">
+          <button type="button" class="btn-icon" data-dropdown-btn aria-label="Profile Menu">
+            {% if user %}👤 {{ user.full_name.split(' ')[0] }}{% else %}Guest / Sign In{% endif %}
+          </button>
+          <div class="dropdown-menu">
+            {% if user %}
+              <div style="padding: 6px 12px; font-size: 0.8rem; color: var(--text-muted);">{{ user.email }} ({{ user.role }})</div>
+              <a href="/dashboard" class="dropdown-item">My Dashboard</a>
+              <a href="/saved" class="dropdown-item">Saved Schemes</a>
+              {% if user.role == 'admin' %}
+              <a href="/admin" class="dropdown-item">Admin Dashboard</a>
+              {% endif %}
+              <button type="button" class="dropdown-item" style="width:100%; text-align:left; background:none; border:none; cursor:pointer;" onclick="logoutUser()">Sign Out</button>
+            {% else %}
+              <a href="/auth" class="dropdown-item"><strong>Login / Register</strong></a>
+              <a href="/dashboard" class="dropdown-item">Continue in Guest Mode</a>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Accessibility Drawer -->
+  <aside id="accPanel" class="acc-panel" aria-label="Accessibility Controls">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+      <strong>Accessibility Mode</strong>
+      <button type="button" class="btn btn-sm btn-outline" onclick="document.getElementById('accPanel').classList.remove('open')">✕</button>
+    </div>
+    <div style="display:grid; gap:8px;">
+      <button type="button" class="btn btn-sm btn-outline" onclick="AFC.toggleTextSize()">Aa Larger Text Size</button>
+      <button type="button" class="btn btn-sm btn-outline" onclick="AFC.toggleContrast()">◐ High Contrast Mode</button>
+      <button type="button" class="btn btn-sm btn-outline" onclick="AFC.toggleSimpleMode()">✨ Simple Language Mode</button>
+      <button type="button" class="btn btn-sm btn-outline" onclick="AFC.toggleTheme()">🌓 Light / Dark Mode</button>
+      <button type="button" class="btn btn-sm btn-secondary" onclick="AFC.startVoiceNav()">🎙️ Voice Navigation</button>
+    </div>
+  </aside>
+
+  <!-- Privacy Consent Banner -->
+  <div id="privacyConsentBanner" style="display:none; background: var(--surface); border-bottom: 1px solid var(--border); padding: 10px 0;">
+    <div class="container" style="display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; font-size:0.86rem;">
+      <span><strong>Privacy Notice:</strong> You can browse all public schemes in Guest Mode without sharing personal details. We ask explicit consent before storing profile data.</span>
+      <div style="display:flex; gap:8px;">
+        <button type="button" class="btn btn-sm btn-secondary" onclick="localStorage.setItem('afc_privacy_ack','1'); document.getElementById('privacyConsentBanner').style.display='none';">Got It (Guest Mode)</button>
+        <a href="/about#privacy" class="btn btn-sm btn-outline">Privacy Policy</a>
+      </div>
+    </div>
+  </div>
+
+  <main id="mainContent" tabindex="-1">
+    {% block content %}{% endblock %}
+  </main>
+
+  <a href="/assistant" class="floating-ai-btn no-print" aria-label="Open Multilingual AI Voice Assistant">
+    <span>🎙️</span>
+    <span>Ask JanMitra AI</span>
+  </a>
+
+  <footer class="site-footer" role="contentinfo">
+    <div class="container grid grid-4">
+      <div>
+        <h3 style="margin-top:0; color:#fff;">JanMitra AI</h3>
+        <p style="font-size:0.88rem;">Multilingual, voice-first citizen guidance platform helping Indians discover government schemes, verify readiness, and prepare documents.</p>
+      </div>
+      <div>
+        <h4 style="margin-top:0; color:#fff;">Citizen Services</h4>
+        <div style="display:grid; gap:6px; font-size:0.88rem;">
+          <a href="/assistant">AI Voice Assistant</a>
+          <a href="/schemes">Explore Government Schemes</a>
+          <a href="/eligibility">Eligibility Guidance</a>
+          <a href="/checklist">Document Checklist</a>
+          <a href="/application-guidance">Application Guidance</a>
+        </div>
+      </div>
+      <div>
+        <h4 style="margin-top:0; color:#fff;">Platform</h4>
+        <div style="display:grid; gap:6px; font-size:0.88rem;">
+          <a href="/dashboard">My Dashboard</a>
+          <a href="/saved">Saved Schemes</a>
+          <a href="/about">About Us &amp; Verification</a>
+          <a href="/contact">Contact &amp; Human Assistance</a>
+          <a href="/auth">Login / Register</a>
+        </div>
+      </div>
+      <div>
+        <h4 style="margin-top:0; color:#fff;">Trust &amp; Disclaimer</h4>
+        <p style="font-size:0.82rem; opacity:0.9;">AI for Citizen answers scheme questions strictly from Admin-Approved sources and demonstration references. It never makes official government eligibility decisions.</p>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    async function logoutUser() {
+      try {
+        await AFC.api('/api/auth/logout', { method: 'POST' });
+        window.location.href = '/';
+      } catch (e) { AFC.showToast(e.message, true); }
+    }
+  </script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

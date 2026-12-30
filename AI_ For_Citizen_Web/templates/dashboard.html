@@ -1,0 +1,191 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="section-tight">
+  <div class="container">
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:20px;">
+      <div>
+        <h1 style="margin:0;">{% if user %}Welcome, {{ user.full_name }}{% else %}Citizen Workspace (Guest Mode){% endif %}</h1>
+        <p style="margin:4px 0 0; color:var(--text-muted);">Manage your saved schemes, resume AI journeys, download Service-Readiness Case Files, and control privacy.</p>
+      </div>
+      {% if not user %}
+      <a href="/auth" class="btn btn-primary">Login / Register to Save Permanently</a>
+      {% endif %}
+    </div>
+
+    <div class="grid grid-3" style="margin-bottom:20px;">
+      <div class="card"><strong id="statCases">0</strong><div style="color:var(--text-muted); font-size:0.88rem;">Service-Readiness Cases</div></div>
+      <div class="card"><strong id="statConvs">0</strong><div style="color:var(--text-muted); font-size:0.88rem;">AI Conversations</div></div>
+      <div class="card"><strong id="statSaved">0</strong><div style="color:var(--text-muted); font-size:0.88rem;">Saved Schemes</div></div>
+    </div>
+
+    <div class="grid grid-2">
+      <div class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <h2 style="margin-top:0;">Recent AI Conversations (Resume Journey)</h2>
+          <button type="button" class="btn btn-sm btn-outline" onclick="deleteAllConvs()">Clear All</button>
+        </div>
+        <div id="dashConvs"></div>
+      </div>
+
+      <div class="card">
+        <h2 style="margin-top:0;">Service-Readiness Cases &amp; PDF Reports</h2>
+        <div id="dashCases"></div>
+      </div>
+
+      <div class="card">
+        <h2 style="margin-top:0;">Saved Schemes &amp; Checklist Summary</h2>
+        <div id="dashChecklistSummary" style="margin-bottom:10px;"></div>
+        <div id="dashSaved"></div>
+      </div>
+
+      <div class="card" id="notificationsSection">
+        <h2 style="margin-top:0;">Verified Notifications</h2>
+        <div id="dashNotifs"></div>
+      </div>
+    </div>
+
+    {% if user %}
+    <div class="grid grid-2" style="margin-top:20px;">
+      <div class="card">
+        <h2 style="margin-top:0;">Profile &amp; Language Preferences</h2>
+        <form onsubmit="saveProfile(event)">
+          <div class="form-group">
+            <label class="form-label">Preferred Language</label>
+            <select id="profLang" class="form-control">
+              {% for lang in languages %}
+              <option value="{{ lang.code }}" {% if user.preferred_language == lang.code %}selected{% endif %}>{{ lang.native_name }} ({{ lang.name }})</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">State</label>
+            <input type="text" id="profState" class="form-control" value="{{ user.state or '' }}">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Occupation</label>
+            <input type="text" id="profOcc" class="form-control" value="{{ user.occupation or '' }}">
+          </div>
+          <button type="submit" class="btn btn-secondary">Save Preferences</button>
+        </form>
+      </div>
+
+      <div class="card">
+        <h2 style="margin-top:0;">Privacy, Consent &amp; Account Controls</h2>
+        <label style="display:flex; gap:8px; align-items:center; margin-bottom:10px; font-size:0.9rem;">
+          <input type="checkbox" id="consentToggleBox" {% if user.consent_given %}checked{% endif %} onchange="toggleConsent(this.checked)">
+          <span>Consent granted to store my service profile &amp; encrypted fields</span>
+        </label>
+        <p style="font-size:0.9rem;">Your phone and income details are encrypted at rest. You can delete conversations or permanently erase your account below.</p>
+        <div style="display:flex; gap:10px; flex-wrap:wrap;">
+          <a href="/contact#assistance" class="btn btn-outline">Human Assistance &amp; Tickets</a>
+          <button type="button" class="btn btn-highlight" onclick="deleteAccount()">Delete My Account Permanently</button>
+        </div>
+      </div>
+    </div>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  async function loadDashboard() {
+    const d = await AFC.api("/api/dashboard");
+    document.getElementById("statCases").textContent = d.service_cases.length;
+    document.getElementById("statConvs").textContent = d.conversations.length;
+    document.getElementById("statSaved").textContent = d.saved_schemes.length;
+
+    document.getElementById("dashConvs").innerHTML = d.conversations.length
+      ? d.conversations.map((c) => `
+        <div style="display:flex; justify-content:space-between; align-items:center; padding:8px 0; border-bottom:1px solid var(--border); gap:8px;">
+          <div><strong>${AFC.escapeHtml(c.title)}</strong><br><small style="color:var(--text-muted);">Lang: ${AFC.escapeHtml(c.current_language)}</small></div>
+          <div style="display:flex; gap:6px;">
+            <a href="/assistant?conversation_id=${c.id}" class="btn btn-sm btn-primary">Resume</a>
+            <button type="button" class="btn btn-sm btn-outline" onclick="delConv(${c.id})">Delete</button>
+          </div>
+        </div>
+      `).join("")
+      : `<p style="color:var(--text-muted);">No conversations yet. <a href="/assistant">Start AI Assistant</a>.</p>`;
+
+    document.getElementById("dashCases").innerHTML = d.service_cases.length
+      ? d.service_cases.map((sc) => `
+        <div style="padding:8px 0; border-bottom:1px solid var(--border);">
+          <strong>${AFC.escapeHtml(sc.scheme_title)}</strong>
+          <span class="badge badge-teal">${AFC.escapeHtml(sc.eligibility_status.replace(/_/g, ' '))}</span>
+          <div style="margin-top:6px; display:flex; gap:6px;">
+            <a href="/api/cases/${sc.id}/pdf" class="btn btn-sm btn-secondary">📄 Download Case PDF</a>
+            <a href="/checklist?scheme_id=${sc.scheme_id}" class="btn btn-sm btn-outline">Checklist</a>
+          </div>
+        </div>
+      `).join("")
+      : `<p style="color:var(--text-muted);">No service-readiness cases yet. <a href="/eligibility">Run Eligibility Check</a>.</p>`;
+
+    const cs = d.checklist_summary;
+    document.getElementById("dashChecklistSummary").innerHTML =
+      `<span class="badge badge-green">${cs.available} Available</span> <span class="badge badge-red">${cs.missing} Missing</span> <span class="badge badge-yellow">${cs.needs_verification} Verify</span>`;
+
+    document.getElementById("dashSaved").innerHTML = d.saved_schemes.length
+      ? d.saved_schemes.map((s) => `<div style="padding:6px 0;"><a href="/schemes/${s.id}"><strong>${AFC.escapeHtml(s.title)}</strong></a></div>`).join("")
+      : `<p style="color:var(--text-muted);">No saved schemes yet.</p>`;
+
+    document.getElementById("dashNotifs").innerHTML = d.notifications.length
+      ? d.notifications.map((n) => `
+        <div style="padding:8px 0; border-bottom:1px solid var(--border);">
+          <strong>${AFC.escapeHtml(n.title)}</strong> ${n.is_read ? '' : '<span class="badge badge-red">New</span>'}
+          <p style="margin:4px 0; font-size:0.86rem;">${AFC.escapeHtml(n.message)}</p>
+          ${n.is_read ? '' : `<button type="button" class="btn btn-sm btn-outline" onclick="markNotifRead(${n.id})">Mark Read</button>`}
+        </div>
+      `).join("")
+      : `<p style="color:var(--text-muted);">No notifications at this time.</p>`;
+  }
+
+  async function delConv(id) {
+    await AFC.api(`/api/assistant/conversations/${id}`, { method: "DELETE" });
+    AFC.showToast("Conversation deleted.");
+    loadDashboard();
+  }
+
+  async function deleteAllConvs() {
+    if (!confirm("Delete all AI conversations in this workspace?")) return;
+    await AFC.api("/api/conversations", { method: "DELETE" });
+    AFC.showToast("All conversations cleared.");
+    loadDashboard();
+  }
+
+  async function toggleConsent(given) {
+    await AFC.api("/api/auth/profile", {
+      method: "PUT",
+      body: JSON.stringify({ consent_given: given }),
+    });
+    AFC.showToast(given ? "Consent granted." : "Consent withdrawn.");
+  }
+
+  async function markNotifRead(id) {
+    await AFC.api(`/api/notifications/${id}/read`, { method: "PATCH" });
+    loadDashboard();
+  }
+
+  async function saveProfile(e) {
+    e.preventDefault();
+    const lang = document.getElementById("profLang").value;
+    await AFC.api("/api/auth/profile", {
+      method: "PUT",
+      body: JSON.stringify({
+        preferred_language: lang,
+        state: document.getElementById("profState").value,
+        occupation: document.getElementById("profOcc").value,
+      }),
+    });
+    AFC.setLang(lang);
+    AFC.showToast("Profile & language preferences updated.");
+  }
+
+  async function deleteAccount() {
+    if (!confirm("Are you sure? This permanently deletes your profile, conversations, checklists, and saved schemes.")) return;
+    await AFC.api("/api/auth/account", { method: "DELETE" });
+    window.location.href = "/";
+  }
+
+  document.addEventListener("DOMContentLoaded", loadDashboard);
+</script>
+{% endblock %}

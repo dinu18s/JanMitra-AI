@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="section-tight">
+  <div class="container">
+    <h1 style="margin:0 0 6px;">Saved Schemes</h1>
+    <p style="margin:0 0 18px; color:var(--text-muted);">Quickly access your bookmarked schemes, check documents, or continue application preparation.</p>
+
+    {% if not user %}
+    <div class="card">
+      <p>You are browsing in <strong>Guest Mode</strong>. <a href="/auth">Sign in or create an account</a> to save schemes across sessions.</p>
+    </div>
+    {% elif not saved_schemes %}
+    <div class="card">
+      <p>You haven't saved any schemes yet. <a href="/schemes">Explore Government Schemes</a> to bookmark relevant programs.</p>
+    </div>
+    {% else %}
+    <div class="grid grid-3">
+      {% for s in saved_schemes %}
+      <article class="card">
+        <span class="badge badge-teal">{{ s.category.name }}</span>
+        <h3 style="margin:8px 0;"><a href="/schemes/{{ s.id }}">{{ s.title }}</a></h3>
+        <p style="font-size:0.88rem; color:var(--text-muted);">{{ s.benefits[:120] }}...</p>
+        <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:10px;">
+          <a href="/eligibility?scheme_id={{ s.id }}" class="btn btn-sm btn-primary">Eligibility</a>
+          <a href="/checklist?scheme_id={{ s.id }}" class="btn btn-sm btn-secondary">Checklist</a>
+          <a href="/apply/{{ s.id }}" class="btn btn-sm btn-accent">Apply Guide</a>
+        </div>
+      </article>
+      {% endfor %}
+    </div>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}

@@ -1,0 +1,112 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="section-tight">
+  <div class="container" style="max-width:900px;">
+    <div class="grid grid-2">
+      <!-- Login -->
+      <div class="card">
+        <h1 style="margin-top:0; font-size:1.5rem;">Sign In</h1>
+        <form onsubmit="handleLogin(event)">
+          <div class="form-group">
+            <label class="form-label" for="loginEmail">Email</label>
+            <input type="email" id="loginEmail" class="form-control" required>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="loginPassword">Password</label>
+            <input type="password" id="loginPassword" class="form-control" required>
+          </div>
+          <button type="submit" class="btn btn-primary" style="width:100%;">Sign In</button>
+        </form>
+
+        <div class="alert" style="margin-top:14px; font-size:0.82rem;">
+          <strong>Role-Based Secure Authentication:</strong><br>
+          Citizen and Administrator access use encrypted credentials managed by the backend server. Public demo passwords are never displayed.
+        </div>
+
+        <div style="margin-top:12px;">
+          <a href="/schemes" class="btn btn-outline" style="width:100%;">Continue in Guest Mode (No Account Needed)</a>
+        </div>
+      </div>
+
+      <!-- Register -->
+      <div class="card">
+        <h2 style="margin-top:0; font-size:1.5rem;">Create Citizen Account</h2>
+        <form onsubmit="handleRegister(event)">
+          <div class="form-group">
+            <label class="form-label" for="regName">Full Name</label>
+            <input type="text" id="regName" class="form-control" required>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="regEmail">Email</label>
+            <input type="email" id="regEmail" class="form-control" required>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="regPassword">Password (min 6 chars)</label>
+            <input type="password" id="regPassword" class="form-control" minlength="6" required>
+          </div>
+          <div class="grid grid-2">
+            <div class="form-group">
+              <label class="form-label" for="regLang">Preferred Language</label>
+              <select id="regLang" class="form-control">
+                {% for lang in languages %}
+                <option value="{{ lang.code }}">{{ lang.native_name }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="regState">State</label>
+              <input type="text" id="regState" class="form-control" placeholder="e.g. Telangana">
+            </div>
+          </div>
+          <div class="form-group">
+            <label style="display:flex; gap:8px; align-items:start; font-size:0.85rem; cursor:pointer;">
+              <input type="checkbox" id="regConsent" required>
+              <span>I consent to AI for Citizen securely storing my profile, checklists, and conversations (encrypted sensitive fields). I can delete my data anytime.</span>
+            </label>
+          </div>
+          <button type="submit" class="btn btn-secondary" style="width:100%;">Register &amp; Continue</button>
+        </form>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}
+{% block scripts %}
+<script>
+  async function handleLogin(e) {
+    e.preventDefault();
+    try {
+      const res = await AFC.api("/api/auth/login", {
+        method: "POST",
+        body: JSON.stringify({
+          email: document.getElementById("loginEmail").value,
+          password: document.getElementById("loginPassword").value,
+        }),
+      });
+      if (res.access_token) localStorage.setItem("jm_auth_token", res.access_token);
+      AFC.showToast("Signed in!");
+      window.location.href = res.user.role === "admin" ? "/admin" : "/dashboard";
+    } catch (err) { AFC.showToast(err.message, true); }
+  }
+
+  async function handleRegister(e) {
+    e.preventDefault();
+    try {
+      const res = await AFC.api("/api/auth/register", {
+        method: "POST",
+        body: JSON.stringify({
+          full_name: document.getElementById("regName").value,
+          email: document.getElementById("regEmail").value,
+          password: document.getElementById("regPassword").value,
+          preferred_language: document.getElementById("regLang").value,
+          state: document.getElementById("regState").value,
+          consent_given: document.getElementById("regConsent").checked,
+        }),
+      });
+      if (res.access_token) localStorage.setItem("jm_auth_token", res.access_token);
+      AFC.showToast("Account created!");
+      window.location.href = "/dashboard";
+    } catch (err) { AFC.showToast(err.message, true); }
+  }
+</script>
+{% endblock %}

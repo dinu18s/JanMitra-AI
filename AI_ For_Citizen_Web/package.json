@@ -1,0 +1,11 @@
+{
+  "name": "ai-for-citizen",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Multilingual AI Government Service Assistant (FastAPI + HTML5/CSS3/JS)",
+  "scripts": {
+    "dev": ".venv\\Scripts\\python.exe -m uvicorn app.main:app --reload --port 8000",
+    "start": ".venv\\Scripts\\python.exe -m uvicorn app.main:app --host 0.0.0.0 --port 8000",
+    "test": ".venv\\Scripts\\python.exe -m pytest -v"
+  }
+}

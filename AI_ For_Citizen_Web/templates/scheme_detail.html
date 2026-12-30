@@ -1,0 +1,104 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="section-tight">
+  <div class="container">
+    <div style="margin-bottom:14px;">
+      <a href="/schemes" class="btn btn-sm btn-outline">← Back to Explore Schemes</a>
+    </div>
+
+    <div class="card" style="margin-bottom:20px;">
+      <div style="display:flex; justify-content:space-between; align-items:start; flex-wrap:wrap; gap:12px;">
+        <div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:8px;">
+            <span class="badge badge-teal">{{ scheme.category.name }}</span>
+            <span class="badge badge-green">Admin Approved ({{ scheme.last_verified_date }})</span>
+            {% if scheme.is_sample_demo %}<span class="badge badge-yellow">Demonstration Reference Data</span>{% endif %}
+          </div>
+          <h1 style="margin:0 0 8px;">{{ scheme.title }}</h1>
+          <p style="margin:0; color:var(--text-muted);">Code: {{ scheme.scheme_code }} • Coverage: {{ scheme.state }} • Beneficiaries: {{ scheme.target_audience }}</p>
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button type="button" class="btn btn-outline" id="saveDetailBtn" onclick="saveDetail({{ scheme.id }})">{% if is_saved %}★ Saved{% else %}☆ Save Scheme{% endif %}</button>
+          <a href="/eligibility?scheme_id={{ scheme.id }}" class="btn btn-primary">Check Eligibility</a>
+          <a href="/checklist?scheme_id={{ scheme.id }}" class="btn btn-secondary">Document Checklist</a>
+          <a href="/apply/{{ scheme.id }}" class="btn btn-accent">Application Guide</a>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid grid-2">
+      <div class="card">
+        <h2 style="margin-top:0;">Description &amp; Benefits</h2>
+        <p>{{ scheme.description }}</p>
+        <h3>Key Benefits</h3>
+        <p>{{ scheme.benefits }}</p>
+        <h3>Published Deadlines</h3>
+        <p>
+          {{ scheme.deadline_info }}
+          {% if scheme.deadline_verified %}
+          <span class="badge badge-green">Verified</span>
+          {% else %}
+          <span class="badge badge-yellow">Unverified — Confirm on Official Portal</span>
+          {% endif %}
+        </p>
+        <div class="alert alert-warn" style="margin-top:12px;">
+          {{ scheme.important_instructions }}
+        </div>
+      </div>
+
+      <div class="card">
+        <h2 style="margin-top:0;">Published Eligibility Criteria</h2>
+        <ul>
+          {% for c in scheme.criteria %}
+          <li style="margin-bottom:8px;"><strong>{{ c.label }}:</strong> {{ c.explanation }}</li>
+          {% endfor %}
+        </ul>
+
+        <h3>Official Source &amp; Links</h3>
+        <p>
+          <strong>Information Source:</strong> {{ scheme.source.title }} ({{ scheme.source.publisher }})<br>
+          <strong>Last Verified Date:</strong> {{ scheme.last_verified_date }}<br>
+          <strong>Official Portal:</strong> <a href="{{ scheme.official_url }}" target="_blank" rel="noopener noreferrer">{{ scheme.official_url }} ↗</a>
+        </p>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:20px;">
+      <h2 style="margin-top:0;">Required Documents</h2>
+      <div class="grid grid-2">
+        {% for d in scheme.required_documents %}
+        <div style="border:1px solid var(--border); border-radius:10px; padding:12px;">
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <strong>{{ d.document_name }}</strong>
+            <span class="badge {% if d.is_mandatory %}badge-red{% else %}badge-teal{% endif %}">{% if d.is_mandatory %}Mandatory{% else %}Optional{% endif %}</span>
+          </div>
+          <p style="margin:6px 0; font-size:0.88rem;"><strong>Why needed:</strong> {{ d.why_required }}</p>
+          <p style="margin:0; font-size:0.84rem; color:var(--text-muted);"><strong>Prep tip:</strong> {{ d.preparation_tip }}</p>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:20px;">
+      <h2 style="margin-top:0;">Application Procedure</h2>
+      <pre style="white-space:pre-wrap; font-family:inherit; margin:0;">{{ scheme.application_procedure }}</pre>
+      <div style="margin-top:16px; display:flex; gap:10px; flex-wrap:wrap;">
+        <a href="{{ scheme.official_url }}" target="_blank" rel="noopener noreferrer" class="btn btn-primary">Open Official Portal ↗</a>
+        <a href="/assistant?scheme_id={{ scheme.id }}" class="btn btn-secondary">🎙️ Ask AI About This Scheme</a>
+        <a href="/contact#report" class="btn btn-outline">Report Incorrect Info</a>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}
+{% block scripts %}
+<script>
+  async function saveDetail(id) {
+    try {
+      const res = await AFC.api(`/api/schemes/${id}/save`, { method: 'POST' });
+      document.getElementById('saveDetailBtn').textContent = res.saved ? '★ Saved' : '☆ Save Scheme';
+      AFC.showToast(res.saved ? 'Saved to favourites.' : 'Removed from saved.');
+    } catch (e) { AFC.showToast('Please sign in to save schemes.', true); }
+  }
+</script>
+{% endblock %}

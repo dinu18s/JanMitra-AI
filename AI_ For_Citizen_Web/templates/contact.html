@@ -1,0 +1,118 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="section-tight">
+  <div class="container">
+    <h1 style="margin:0 0 8px;">Contact &amp; Citizen Helpdesk</h1>
+    <p style="margin:0 0 20px; color:var(--text-muted);">Request human assistance for complex cases, report outdated scheme info, or send feedback.</p>
+
+    <div class="grid grid-2">
+      <div class="card" id="assistance">
+        <h2 style="margin-top:0;">Request Human Assistance</h2>
+        <p style="font-size:0.88rem; color:var(--text-muted);">If the AI assistant could not answer your query confidently or you have a special case, submit a request below.</p>
+        <form onsubmit="submitAssist(event)">
+          <div class="form-group">
+            <label class="form-label">Related Scheme (Optional)</label>
+            <select id="assistScheme" class="form-control">
+              <option value="">General / Not Listed</option>
+              {% for s in approved_schemes %}
+              <option value="{{ s.id }}">{{ s.title }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Contact Phone or Email</label>
+            <input type="text" id="assistContact" class="form-control" required placeholder="e.g. +91-98xxxxxxx0 or email">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Describe Your Question or Situation</label>
+            <textarea id="assistComment" class="form-control" required placeholder="Explain what guidance you need..."></textarea>
+          </div>
+          <button type="submit" class="btn btn-highlight">Submit Human Assistance Request</button>
+        </form>
+      </div>
+
+      <div class="card" id="report">
+        <h2 style="margin-top:0;">Report Incorrect Info / Feedback</h2>
+        <form onsubmit="submitFeedbackForm(event)">
+          <div class="form-group">
+            <label class="form-label">Feedback Type</label>
+            <select id="fbType" class="form-control">
+              <option value="incorrect_info">Report Incorrect Scheme Information</option>
+              <option value="general">General Feedback / Suggestion</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Scheme (Optional)</label>
+            <select id="fbScheme" class="form-control">
+              <option value="">Platform-wide</option>
+              {% for s in approved_schemes %}
+              <option value="{{ s.id }}">{{ s.title }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Details</label>
+            <textarea id="fbComment" class="form-control" required placeholder="Share details or official source link for verification..."></textarea>
+          </div>
+          <button type="submit" class="btn btn-primary">Submit Report</button>
+        </form>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:20px;">
+      <h2 style="margin-top:0;">My Human Assistance Tickets</h2>
+      <div id="myTicketsList">Loading tickets...</div>
+    </div>
+
+    <div class="card" style="margin-top:20px;">
+      <h2 style="margin-top:0;">Citizen Support Channels (Demonstration Reference)</h2>
+      <p style="margin:0;"><strong>Email:</strong> helpdesk@janmitra.local • <strong>Helpline:</strong> 1800-000-CITIZEN (Mon–Sat, 9 AM – 6 PM IST) • <strong>Local Touchpoints:</strong> Nearest Common Service Centre (CSC) / e-Seva / MeeSeva Kendra.</p>
+    </div>
+  </div>
+</section>
+{% endblock %}
+{% block scripts %}
+<script>
+  async function loadTickets() {
+    try {
+      const res = await AFC.api("/api/tickets");
+      const el = document.getElementById("myTicketsList");
+      el.innerHTML = res.tickets.length
+        ? res.tickets.map((t) => `<div style="padding:8px 0; border-bottom:1px solid var(--border);"><strong>${AFC.escapeHtml(t.ticket_code)}</strong> <span class="badge badge-teal">${AFC.escapeHtml(t.status)}</span> — ${AFC.escapeHtml(t.comment)}</div>`).join("")
+        : "<p style='color:var(--text-muted);'>No assistance tickets submitted in this session.</p>";
+    } catch (_e) {}
+  }
+
+  async function submitAssist(e) {
+    e.preventDefault();
+    const sid = document.getElementById("assistScheme").value;
+    const res = await AFC.api("/api/feedback", {
+      method: "POST",
+      body: JSON.stringify({
+        feedback_type: "human_assistance",
+        scheme_id: sid ? Number(sid) : null,
+        contact_info: document.getElementById("assistContact").value,
+        comment: document.getElementById("assistComment").value,
+      }),
+    });
+    e.target.reset();
+    AFC.showToast(`Ticket ${res.ticket_code || ''} submitted!`);
+    loadTickets();
+  }
+  async function submitFeedbackForm(e) {
+    e.preventDefault();
+    const sid = document.getElementById("fbScheme").value;
+    await AFC.api("/api/feedback", {
+      method: "POST",
+      body: JSON.stringify({
+        feedback_type: document.getElementById("fbType").value,
+        scheme_id: sid ? Number(sid) : null,
+        comment: document.getElementById("fbComment").value,
+      }),
+    });
+    e.target.reset();
+    AFC.showToast("Feedback recorded. Thank you!");
+  }
+  document.addEventListener("DOMContentLoaded", loadTickets);
+</script>
+{% endblock %}

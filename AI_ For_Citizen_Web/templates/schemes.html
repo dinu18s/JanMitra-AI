@@ -1,0 +1,142 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="section-tight">
+  <div class="container">
+    <h1 style="margin:0 0 6px;">Explore Government Schemes</h1>
+    <p style="margin:0 0 18px; color:var(--text-muted);">Smart natural-language search across Administrator-Approved reference schemes. All sample entries are clearly labeled as demonstration data.</p>
+
+    <!-- Search & Filter Bar -->
+    <div class="card" style="margin-bottom:20px;">
+      <form id="schemeFilterForm" class="grid grid-4" onsubmit="event.preventDefault(); loadSchemes();">
+        <div style="grid-column: span 2;">
+          <label class="form-label" for="searchQuery">Natural Language or Keyword Search</label>
+          <input id="searchQuery" type="text" class="form-control" value="{{ initial_q }}" placeholder="e.g. 'I am a student looking for financial assistance' or 'farmer crop'">
+        </div>
+        <div>
+          <label class="form-label" for="categoryFilter">Category</label>
+          <select id="categoryFilter" class="form-control" onchange="loadSchemes()">
+            <option value="">All Categories</option>
+            {% for c in categories %}
+            <option value="{{ c.slug }}" {% if initial_category == c.slug %}selected{% endif %}>{{ c.name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div>
+          <label class="form-label" for="sortSelect">Sort By</label>
+          <select id="sortSelect" class="form-control" onchange="loadSchemes()">
+            <option value="relevance">Relevance</option>
+            <option value="popularity">Popularity</option>
+            <option value="newest">Last Verified Date</option>
+            <option value="title">Alphabetical (A-Z)</option>
+          </select>
+        </div>
+        <div>
+          <label class="form-label" for="stateFilter">State</label>
+          <select id="stateFilter" class="form-control" onchange="loadSchemes()">
+            <option value="">All India / Any State</option>
+            <option value="Telangana" {% if initial_state == 'Telangana' %}selected{% endif %}>Telangana</option>
+            <option value="Andhra Pradesh">Andhra Pradesh</option>
+            <option value="Tamil Nadu">Tamil Nadu</option>
+            <option value="Karnataka">Karnataka</option>
+            <option value="Maharashtra">Maharashtra</option>
+            <option value="Kerala">Kerala</option>
+            <option value="West Bengal">West Bengal</option>
+          </select>
+        </div>
+        <div>
+          <label class="form-label" for="audienceFilter">Target Audience</label>
+          <select id="audienceFilter" class="form-control" onchange="loadSchemes()">
+            <option value="">All Citizens</option>
+            <option value="Students">Students</option>
+            <option value="Farmers">Farmers</option>
+            <option value="Senior">Senior Citizens</option>
+            <option value="Women">Women / Girl Students</option>
+            <option value="Job">Job Seekers</option>
+          </select>
+        </div>
+        <div style="display:flex; align-items:end; gap:8px;">
+          <button type="submit" class="btn btn-primary" style="width:100%;">Search Schemes</button>
+        </div>
+        <div style="display:flex; align-items:end;">
+          <button type="button" class="btn btn-outline" style="width:100%;" onclick="resetFilters()">Reset Filters</button>
+        </div>
+      </form>
+    </div>
+
+    <div id="schemeCountInfo" style="margin-bottom:12px; font-weight:600;"></div>
+    <div id="schemesGrid" class="grid grid-3"></div>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  async function loadSchemes() {
+    const q = document.getElementById("searchQuery").value.trim();
+    const cat = document.getElementById("categoryFilter").value;
+    const state = document.getElementById("stateFilter").value;
+    const aud = document.getElementById("audienceFilter").value;
+    const sort = document.getElementById("sortSelect").value;
+    const params = new URLSearchParams({ q, category: cat, state, audience: aud, sort });
+    const data = await AFC.api(`/api/schemes?${params.toString()}`);
+    document.getElementById("schemeCountInfo").textContent = `Showing ${data.count} verified reference scheme(s)`;
+    const grid = document.getElementById("schemesGrid");
+    if (!data.schemes.length) {
+      grid.innerHTML = `<div class="card" style="grid-column:1/-1;">No approved schemes matched your current filter. Try clearing filters or ask our <a href="/assistant">AI Voice Assistant</a>.</div>`;
+      return;
+    }
+    grid.innerHTML = data.schemes.map((s) => `
+      <article class="card" style="display:flex; flex-direction:column; justify-content:space-between; gap:12px;">
+        <div>
+          <div style="display:flex; justify-content:space-between; gap:6px; flex-wrap:wrap; margin-bottom:8px;">
+            <span class="badge badge-teal">${AFC.escapeHtml(s.category?.name || '')}</span>
+            <span class="badge badge-yellow">${s.is_sample_demo ? 'Demo Reference' : 'Verified'}</span>
+          </div>
+          <h3 style="margin:0 0 6px; font-size:1.05rem;"><a href="/schemes/${s.id}">${AFC.escapeHtml(s.title)}</a></h3>
+          <p style="margin:0 0 8px; font-size:0.88rem; color:var(--text-muted);">${AFC.escapeHtml(s.description.slice(0, 140))}...</p>
+          <div style="font-size:0.8rem; color:var(--text-muted);">
+            <strong>Target:</strong> ${AFC.escapeHtml(s.target_audience)}<br>
+            <strong>Verified:</strong> ${AFC.escapeHtml(s.last_verified_date)}
+          </div>
+        </div>
+        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+          <a href="/schemes/${s.id}" class="btn btn-sm btn-primary">Details</a>
+          <a href="/eligibility?scheme_id=${s.id}" class="btn btn-sm btn-outline">Eligibility</a>
+          <button type="button" class="btn btn-sm btn-outline" onclick="toggleSave(${s.id}, this)">${s.is_saved ? '★ Saved' : '☆ Save'}</button>
+          <button type="button" class="btn btn-sm btn-outline" onclick="shareScheme('${AFC.escapeHtml(s.title)}', ${s.id})">Share</button>
+        </div>
+      </article>
+    `).join("");
+  }
+
+  async function toggleSave(id, btn) {
+    try {
+      const res = await AFC.api(`/api/schemes/${id}/save`, { method: "POST" });
+      btn.textContent = res.saved ? "★ Saved" : "☆ Save";
+      AFC.showToast(res.saved ? "Scheme saved to your favourites." : "Removed from saved schemes.");
+    } catch (e) {
+      AFC.showToast("Sign in to save schemes to your account.", true);
+    }
+  }
+
+  function shareScheme(title, id) {
+    const url = `${window.location.origin}/schemes/${id}`;
+    if (navigator.share) {
+      navigator.share({ title, url }).catch(() => {});
+    } else if (navigator.clipboard) {
+      navigator.clipboard.writeText(url);
+      AFC.showToast("Scheme link copied to clipboard!");
+    }
+  }
+
+  function resetFilters() {
+    document.getElementById("searchQuery").value = "";
+    document.getElementById("categoryFilter").value = "";
+    document.getElementById("stateFilter").value = "";
+    document.getElementById("audienceFilter").value = "";
+    loadSchemes();
+  }
+
+  document.addEventListener("DOMContentLoaded", loadSchemes);
+</script>
+{% endblock %}

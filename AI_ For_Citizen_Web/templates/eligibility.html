@@ -1,0 +1,124 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="section-tight">
+  <div class="container">
+    <h1 style="margin:0 0 6px;">AI Eligibility Guidance</h1>
+    <p style="margin:0 0 18px; color:var(--text-muted);">Answer only the questions needed for your selected service. Compare against published criteria and generate a Service-Readiness Case File.</p>
+
+    <div class="alert alert-warn" style="margin-bottom:20px;">
+      <strong>Important Notice:</strong> This tool provides informational guidance only and does <strong>not</strong> make official government eligibility decisions.
+    </div>
+
+    <div class="grid grid-2">
+      <div class="card">
+        <h2 style="margin-top:0;">1. Select Service &amp; Provide Details</h2>
+        <div class="form-group">
+          <label class="form-label" for="eligSchemeSelect">Target Government Scheme (or Smart Discovery)</label>
+          <select id="eligSchemeSelect" class="form-control" onchange="loadQuestions()">
+            <option value="">-- Smart Scheme Recommendation (Find Matching Schemes) --</option>
+            {% for s in approved_schemes %}
+            <option value="{{ s.id }}" {% if selected_scheme_id == s.id %}selected{% endif %}>{{ s.title }} ({{ s.category.name }})</option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <form id="eligForm" onsubmit="submitEligibility(event)">
+          <div id="dynamicQuestions"></div>
+          <button type="submit" class="btn btn-primary" style="width:100%; margin-top:10px;">Compare Against Published Criteria</button>
+        </form>
+      </div>
+
+      <div class="card">
+        <h2 style="margin-top:0;">2. Informational Guidance Result</h2>
+        <div id="eligResultsArea">
+          <p style="color:var(--text-muted);">Fill out the questions on the left and click <strong>Compare Against Published Criteria</strong> to view potential match status, missing details, and your personalized checklist.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  async function loadQuestions() {
+    const sid = document.getElementById("eligSchemeSelect").value;
+    const url = sid ? `/api/eligibility/questions?scheme_id=${sid}` : `/api/eligibility/questions`;
+    const data = await AFC.api(url);
+    const wrap = document.getElementById("dynamicQuestions");
+    wrap.innerHTML = data.questions.map((q) => {
+      if (q.options && q.options.length) {
+        const opts = q.options.map((o) => `<option value="${AFC.escapeHtml(o)}">${AFC.escapeHtml(o.replace(/_/g, ' '))}</option>`).join("");
+        return `
+          <div class="form-group">
+            <label class="form-label">${AFC.escapeHtml(q.prompt)} ${q.is_required ? '<span style="color:#E91E63">*</span>' : ''}</label>
+            <select class="form-control elig-field" data-field="${AFC.escapeHtml(q.field_name)}">
+              <option value="">-- Select (Leave blank if unknown) --</option>
+              ${opts}
+            </select>
+            <small style="color:var(--text-muted);">${AFC.escapeHtml(q.explanation)}</small>
+          </div>
+        `;
+      }
+      return `
+        <div class="form-group">
+          <label class="form-label">${AFC.escapeHtml(q.prompt)}</label>
+          <input type="text" class="form-control elig-field" data-field="${AFC.escapeHtml(q.field_name)}" placeholder="Enter ${AFC.escapeHtml(q.label)}">
+        </div>
+      `;
+    }).join("");
+  }
+
+  async function submitEligibility(e) {
+    e.preventDefault();
+    const sid = document.getElementById("eligSchemeSelect").value;
+    const profile = {};
+    document.querySelectorAll(".elig-field").forEach((el) => {
+      if (el.value.trim()) profile[el.dataset.field] = el.value.trim();
+    });
+    const res = await AFC.api("/api/eligibility/evaluate", {
+      method: "POST",
+      body: JSON.stringify({ scheme_id: sid ? Number(sid) : null, profile }),
+    });
+
+    const out = document.getElementById("eligResultsArea");
+    if (res.mode === "smart_recommendations") {
+      out.innerHTML = `<h3>Recommended Approved Schemes</h3>` + res.recommendations.map((r) => `
+        <div style="border:1px solid var(--border); border-radius:10px; padding:12px; margin-bottom:10px;">
+          <strong>${AFC.escapeHtml(r.title)}</strong><br>
+          <span class="badge badge-teal">${AFC.escapeHtml(r.status_label)}</span>
+          <div style="margin-top:8px; display:flex; gap:8px;">
+            <a href="/eligibility?scheme_id=${r.scheme_id}" class="btn btn-sm btn-primary">Evaluate This Scheme</a>
+            <a href="/schemes/${r.scheme_id}" class="btn btn-sm btn-outline">Details</a>
+          </div>
+        </div>
+      `).join("");
+      return;
+    }
+
+    const ev = res.evaluation;
+    const badgeClass = ev.status === "potential_match" ? "badge-green" : (ev.status === "criteria_not_matched" ? "badge-red" : "badge-yellow");
+    const matchedHtml = ev.matched_criteria.map((m) => `<li>✓ <strong>${AFC.escapeHtml(m.label)}:</strong> ${AFC.escapeHtml(m.provided_value)}</li>`).join("");
+    const missingHtml = ev.missing_fields.map((m) => `<li>? <strong>${AFC.escapeHtml(m.label)}:</strong> ${AFC.escapeHtml(m.prompt)}</li>`).join("");
+    const mismatchHtml = ev.mismatched_criteria.map((m) => `<li>✕ <strong>${AFC.escapeHtml(m.label)}:</strong> ${AFC.escapeHtml(m.expected_rule)}</li>`).join("");
+
+    out.innerHTML = `
+      <div style="margin-bottom:12px;">
+        <span class="badge ${badgeClass}" style="font-size:0.9rem;">Status: ${AFC.escapeHtml(ev.status_label)}</span>
+      </div>
+      <p>${AFC.escapeHtml(ev.recommended_action)}</p>
+      ${matchedHtml ? `<h4>Criteria Appearing to Match</h4><ul>${matchedHtml}</ul>` : ""}
+      ${missingHtml ? `<h4>Missing / Unverified Criteria</h4><ul>${missingHtml}</ul>` : ""}
+      ${mismatchHtml ? `<h4>Criteria Not Matched</h4><ul>${mismatchHtml}</ul>` : ""}
+      <div class="alert alert-warn" style="margin:12px 0;">${AFC.escapeHtml(ev.disclaimer)}</div>
+      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <a href="/api/cases/${res.case_id}/pdf" class="btn btn-sm btn-primary">📄 Download Service-Readiness Case File PDF</a>
+        <a href="/checklist?scheme_id=${ev.scheme_id}" class="btn btn-sm btn-secondary">Open Document Checklist</a>
+        <a href="/apply/${ev.scheme_id}" class="btn btn-sm btn-accent">Step-by-Step Guide</a>
+      </div>
+    `;
+  }
+
+  document.addEventListener("DOMContentLoaded", loadQuestions);
+</script>
+{% endblock %}

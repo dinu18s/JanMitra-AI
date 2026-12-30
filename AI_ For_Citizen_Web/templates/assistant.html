@@ -1,0 +1,330 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="section-tight">
+  <div class="container">
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:16px;">
+      <div>
+        <h1 style="margin:0;">Multilingual AI Voice &amp; Text Assistant</h1>
+        <p style="margin:4px 0 0; color:var(--text-muted);">Speak or type in 8 Indian languages (including code-mixed). Switch languages anytime mid-conversation.</p>
+      </div>
+      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <button type="button" class="btn btn-sm btn-outline" onclick="startNewChat()">+ New Consultation</button>
+        <button type="button" class="btn btn-sm btn-outline" onclick="AFCVoice.replay()">🔊 Replay AI Voice</button>
+        <button type="button" class="btn btn-sm btn-outline" onclick="AFCVoice.stopSpeaking()">⏹ Stop Voice</button>
+      </div>
+    </div>
+
+    <!-- Language Pills -->
+    <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:14px;" role="group" aria-label="Conversation Language">
+      {% for lang in languages %}
+      <button type="button" class="btn btn-sm lang-pill {% if current_lang == lang.code %}btn-primary{% else %}btn-outline{% endif %}" data-lang="{{ lang.code }}" onclick="switchChatLang('{{ lang.code }}')">
+        {{ lang.native_name }}
+      </button>
+      {% endfor %}
+    </div>
+
+    <div class="assistant-shell">
+      <!-- Chat Window -->
+      <div class="card chat-window">
+        <div class="chat-header">
+          <div>
+            <strong id="chatTitle">Citizen Service Consultation</strong>
+            <div style="font-size:0.78rem; opacity:0.88;" id="voiceStatusText">Voice Ready • Strict Approved-Source Mode</div>
+          </div>
+          <label style="font-size:0.82rem; display:flex; align-items:center; gap:6px; cursor:pointer;">
+            <input type="checkbox" id="autoSpeakToggle" checked> Auto-Speak AI Replies
+          </label>
+        </div>
+
+        <div id="chatMessages" class="chat-messages" aria-live="polite">
+          <div class="msg msg-bot">
+            <strong>AI for Citizen:</strong> Namaste! Tell me what government service you need—for example: <em>"Naku scholarship kavali. Nenu B.Tech second year chaduvutunna."</em> or <em>"I am a farmer looking for income support."</em>
+          </div>
+        </div>
+
+        <!-- Quick Starter Chips -->
+        <div style="padding:8px 14px; border-top:1px solid var(--border); display:flex; gap:6px; flex-wrap:wrap; background:var(--surface);">
+          <button type="button" class="btn btn-sm btn-outline" onclick="quickSend('Naku scholarship kavali. Nenu B.Tech second year chaduvutunna.')">Tenglish Scholarship</button>
+          <button type="button" class="btn btn-sm btn-outline" onclick="quickSend('I am a farmer with cultivable land looking for income support')">Farmer Aid</button>
+          <button type="button" class="btn btn-sm btn-outline" onclick="quickSend('Mujhe old age pension ke baare mein jaankari chahiye')">Hindi Pension</button>
+          <button type="button" class="btn btn-sm btn-outline" onclick="simulateNoisyInput()">Simulate Noisy Speech</button>
+        </div>
+
+        <form id="chatForm" class="chat-composer" onsubmit="handleChatSubmit(event)">
+          <div style="display:flex; gap:10px; align-items:center;">
+            <button type="button" id="micBtn" class="mic-btn" onclick="toggleMic()" title="Speak in selected language" aria-label="Start or stop voice input">🎙️</button>
+            <input type="text" id="chatInput" class="form-control" placeholder="Type or speak your question..." aria-label="Message input" required>
+            <button type="submit" class="btn btn-primary" id="sendBtn">Send</button>
+          </div>
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; margin-top:6px;">
+            <div style="flex:1;">
+              <div class="noise-meter" title="Microphone input level"><div id="noiseBar" class="noise-meter-bar"></div></div>
+            </div>
+            <label style="font-size:0.78rem; color:var(--text-muted); display:flex; align-items:center; gap:4px;">
+              <input type="checkbox" id="correctedCheck"> Corrected speech
+            </label>
+          </div>
+        </form>
+      </div>
+
+      <!-- Context & Guidance Sidebar -->
+      <div style="display:grid; gap:16px;">
+        <div class="card">
+          <h3 style="margin-top:0;">Context Retained (Never Repeated)</h3>
+          <div id="contextProfileBox" style="font-size:0.88rem; color:var(--text-muted);">
+            Details you share (state, course, occupation, income) appear here automatically.
+          </div>
+        </div>
+
+        <div class="card" id="activeSchemeCard" style="display:none;">
+          <span class="badge badge-green">Matched Approved Scheme</span>
+          <h3 id="activeSchemeTitle" style="margin:8px 0 6px;"></h3>
+          <p id="eligPreviewText" style="font-size:0.88rem; margin:0 0 12px;"></p>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;" id="activeSchemeLinks"></div>
+        </div>
+
+        <div class="card">
+          <h3 style="margin-top:0;">AI Document Explanation</h3>
+          <div style="display:flex; gap:8px;">
+            <input type="text" id="docExplainInput" class="form-control" placeholder="e.g. Income Certificate, Bonafide">
+            <button type="button" class="btn btn-sm btn-secondary" onclick="explainDoc()">Explain</button>
+          </div>
+          <div id="docExplainOutput" style="margin-top:10px; font-size:0.86rem;"></div>
+        </div>
+
+        <div class="card">
+          <h3 style="margin-top:0;">Quality &amp; Human Help</h3>
+          <div style="display:flex; gap:6px; align-items:center; margin-bottom:10px;">
+            <span style="font-size:0.85rem;">Rate AI:</span>
+            {% for r in [1,2,3,4,5] %}
+            <button type="button" class="btn btn-sm btn-outline" onclick="rateAI({{ r }})">{{ r }}★</button>
+            {% endfor %}
+          </div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <a href="/contact#assistance" class="btn btn-sm btn-highlight">Request Human Assistance</a>
+            <button type="button" class="btn btn-sm btn-outline" onclick="reportInaccuracy()">Report Wrong Info</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  let currentConvId = {{ initial_conversation_id|tojson }};
+  let currentLang = AFC.getLang();
+  let lastConfidence = null;
+  let lastAssistantMsgId = null;
+  let lastUserMsgId = null;
+
+  function switchChatLang(code) {
+    currentLang = code;
+    AFC.setLang(code);
+    document.querySelectorAll(".lang-pill").forEach((b) => {
+      b.classList.toggle("btn-primary", b.dataset.lang === code);
+      b.classList.toggle("btn-outline", b.dataset.lang !== code);
+    });
+    document.getElementById("voiceStatusText").textContent = `Language: ${code.toUpperCase()} (${AFCVoice.getLocale(code)})`;
+  }
+
+  window.addEventListener("afc:lang-changed", (e) => switchChatLang(e.detail.lang));
+
+  function appendMsg(sender, htmlText, meta = {}) {
+    const box = document.getElementById("chatMessages");
+    const div = document.createElement("div");
+    div.className = `msg ${sender === "user" ? "msg-user" : "msg-bot"}`;
+    let extra = "";
+    if (sender === "user" && meta.msgId) {
+      extra += `<div style="margin-top:6px; font-size:0.74rem; opacity:0.85;"><button type="button" class="btn btn-sm" style="padding:2px 6px; font-size:0.72rem; background:rgba(255,255,255,0.2); color:#fff;" onclick="editPreviousMessage(${meta.msgId}, '${AFC.escapeHtml(meta.rawText)}')">✎ Edit / Fix Speech</button></div>`;
+    }
+    if (sender === "assistant" && meta.sources && meta.sources.length) {
+      const links = meta.sources.map((s) => `<a href="/schemes/${s.scheme_id}" style="font-size:0.78rem;">📄 ${AFC.escapeHtml(s.title)} (${AFC.escapeHtml(s.source_title)})</a>`).join("<br>");
+      extra += `<div style="margin-top:10px; padding-top:8px; border-top:1px solid var(--border); font-size:0.8rem;"><strong>Approved Sources:</strong><br>${links}</div>`;
+    }
+    if (sender === "assistant" && meta.needsHuman) {
+      extra += `<div style="margin-top:8px;"><a href="/contact#assistance" class="btn btn-sm btn-highlight">🙋 Escalate to Human Assistant</a></div>`;
+    }
+    div.innerHTML = htmlText + extra;
+    box.appendChild(div);
+    box.scrollTop = box.scrollHeight;
+  }
+
+  async function sendMessage(text, conf = null, wasCorrected = false) {
+    if (!text.trim()) return;
+    appendMsg("user", AFC.escapeHtml(text));
+    try {
+      const data = await AFC.api("/api/assistant/chat", {
+        method: "POST",
+        body: JSON.stringify({
+          conversation_id: currentConvId,
+          message: text,
+          language: currentLang,
+          transcript_confidence: conf,
+          was_corrected: wasCorrected,
+        }),
+      });
+      currentConvId = data.conversation_id;
+      lastUserMsgId = data.user_message_id;
+      lastAssistantMsgId = data.assistant_message_id;
+      if (data.language !== currentLang) switchChatLang(data.language);
+
+      appendMsg("assistant", AFC.formatMarkdownLite(data.reply), {
+        sources: data.sources,
+        needsHuman: data.needs_human_assistance,
+      });
+
+      if (document.getElementById("autoSpeakToggle").checked) {
+        AFCVoice.speak(data.reply, data.language);
+      }
+      renderContextSidebar(data);
+    } catch (err) {
+      AFC.showToast(err.message, true);
+    }
+  }
+
+  function renderContextSidebar(data) {
+    const prof = data.collected_profile || {};
+    const keys = Object.keys(prof);
+    const box = document.getElementById("contextProfileBox");
+    if (keys.length === 0) {
+      box.textContent = "No profile attributes captured yet.";
+    } else {
+      box.innerHTML = keys.map((k) => `<div><strong>${AFC.escapeHtml(k.replace("_", " "))}:</strong> ${AFC.escapeHtml(prof[k])}</div>`).join("");
+    }
+    const card = document.getElementById("activeSchemeCard");
+    if (data.active_scheme) {
+      card.style.display = "block";
+      document.getElementById("activeSchemeTitle").textContent = data.active_scheme.title;
+      const elig = data.eligibility_preview;
+      document.getElementById("eligPreviewText").textContent = elig
+        ? `Status: ${elig.status_label} — ${elig.recommended_action}`
+        : "Scheme matched from approved database.";
+      document.getElementById("activeSchemeLinks").innerHTML = `
+        <a href="/schemes/${data.active_scheme.id}" class="btn btn-sm btn-outline">Details</a>
+        <a href="/eligibility?scheme_id=${data.active_scheme.id}" class="btn btn-sm btn-primary">Eligibility Check</a>
+        <a href="/checklist?scheme_id=${data.active_scheme.id}" class="btn btn-sm btn-secondary">Checklist</a>
+        <a href="/apply/${data.active_scheme.id}" class="btn btn-sm btn-accent">Apply Guide</a>
+        ${data.case_file_pdf_url ? `<a href="${data.case_file_pdf_url}" class="btn btn-sm btn-highlight">📄 Download Case File PDF</a>` : ""}
+      `;
+    }
+  }
+
+  function handleChatSubmit(e) {
+    e.preventDefault();
+    const inp = document.getElementById("chatInput");
+    const corrected = document.getElementById("correctedCheck").checked;
+    const val = inp.value;
+    inp.value = "";
+    document.getElementById("correctedCheck").checked = false;
+    const conf = lastConfidence;
+    lastConfidence = null;
+    sendMessage(val, conf, corrected);
+  }
+
+  function quickSend(txt) { sendMessage(txt, 1.0, false); }
+  function simulateNoisyInput() { sendMessage("[noise] scholarship ???", 0.42, false); }
+
+  function toggleMic() {
+    const mic = document.getElementById("micBtn");
+    const inp = document.getElementById("chatInput");
+    if (AFCVoice.isRecording) {
+      AFCVoice.stopListening();
+      mic.classList.remove("recording");
+      return;
+    }
+    mic.classList.add("recording");
+    AFCVoice.startListening({
+      langCode: currentLang,
+      onStatus: (_state, label) => {
+        document.getElementById("voiceStatusText").textContent = label;
+        if (_state === "idle") mic.classList.remove("recording");
+      },
+      onResult: ({ transcript, confidence, isFinal }) => {
+        inp.value = transcript;
+        lastConfidence = confidence;
+        if (isFinal && confidence < 0.65) {
+          AFC.showToast("Low voice clarity detected — review or edit text before sending.", true);
+        }
+      },
+      onError: (msg) => {
+        mic.classList.remove("recording");
+        AFC.showToast(msg, true);
+      },
+      onNoiseLevel: (pct) => {
+        document.getElementById("noiseBar").style.width = `${pct}%`;
+      },
+    });
+  }
+
+  async function editPreviousMessage(msgId, oldText) {
+    const updated = prompt("Correct your recognized speech:", oldText);
+    if (!updated) return;
+    try {
+      const data = await AFC.api("/api/assistant/correct-transcript", {
+        method: "POST",
+        body: JSON.stringify({ message_id: msgId, corrected_text: updated }),
+      });
+      appendMsg("assistant", AFC.formatMarkdownLite(data.reply), { sources: data.sources });
+      renderContextSidebar(data);
+    } catch (e) { AFC.showToast(e.message, true); }
+  }
+
+  async function startNewChat() {
+    currentConvId = null;
+    document.getElementById("chatMessages").innerHTML = `<div class="msg msg-bot"><strong>AI for Citizen:</strong> Started a new consultation in ${currentLang.toUpperCase()}. How can I help?</div>`;
+    document.getElementById("activeSchemeCard").style.display = "none";
+    document.getElementById("contextProfileBox").textContent = "No profile attributes captured yet.";
+  }
+
+  async function explainDoc() {
+    const name = document.getElementById("docExplainInput").value.trim();
+    if (!name) return;
+    const data = await AFC.api("/api/assistant/explain-document", {
+      method: "POST",
+      body: JSON.stringify({ document_name: name }),
+    });
+    const ex = data.explanation;
+    document.getElementById("docExplainOutput").innerHTML = `
+      <strong>${AFC.escapeHtml(ex.document_name)}</strong> (${AFC.escapeHtml(ex.is_mandatory)})<br>
+      <em>What it is:</em> ${AFC.escapeHtml(ex.what_it_is)}<br>
+      <em>Why required:</em> ${AFC.escapeHtml(ex.why_required)}<br>
+      <em>Tip:</em> ${AFC.escapeHtml(ex.preparation_tip)}
+    `;
+  }
+
+  async function rateAI(stars) {
+    await AFC.api("/api/feedback", {
+      method: "POST",
+      body: JSON.stringify({ feedback_type: "rating", rating: stars, conversation_id: currentConvId, message_id: lastAssistantMsgId, comment: `User rated ${stars}/5` }),
+    });
+    AFC.showToast(`Thank you for rating ${stars}/5!`);
+  }
+
+  async function reportInaccuracy() {
+    const note = prompt("Describe what seemed incorrect or unclear:");
+    if (!note) return;
+    await AFC.api("/api/feedback", {
+      method: "POST",
+      body: JSON.stringify({ feedback_type: "incorrect_info", conversation_id: currentConvId, message_id: lastAssistantMsgId, comment: note }),
+    });
+    AFC.showToast("Report submitted for admin verification.");
+  }
+
+  document.addEventListener("DOMContentLoaded", async () => {
+    switchChatLang(currentLang);
+    if (currentConvId) {
+      try {
+        const res = await AFC.api(`/api/assistant/conversations/${currentConvId}`);
+        const c = res.conversation;
+        document.getElementById("chatMessages").innerHTML = "";
+        c.messages.forEach((m) => appendMsg(m.sender, AFC.formatMarkdownLite(m.text), { sources: m.sources }));
+        switchChatLang(c.current_language);
+      } catch (_e) {}
+    } else if ({{ initial_query|tojson }}) {
+      sendMessage({{ initial_query|tojson }});
+    }
+  });
+</script>
+{% endblock %}
