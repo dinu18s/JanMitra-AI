@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>JanMitra AI — Multilingual AI Government Service Assistant</title>
+  <link rel="stylesheet" href="./static/css/styles.css">
+  <script src="./static/js/app.js" defer></script>
+  <script src="./static/js/voice.js" defer></script>
+  <script src="./static/js/static_site.js" defer></script>
+</head>
+<body>
+  <a href="#mainContent" class="skip-link">Skip to main content</a>
+
+  <header class="site-header" role="banner">
+    <div class="demo-ribbon">
+      JanMitra AI (Static GitHub Pages Edition) • Demonstration Reference Data • Not an official government decision portal
+    </div>
+    <div class="container navbar">
+      <a href="#home" class="brand" onclick="JMNav('home'); return false;">
+        <span class="brand-badge" aria-hidden="true">JM</span>
+        <span>JanMitra AI</span>
+      </a>
+
+      <button id="mobileMenuBtn" class="btn-icon mobile-menu-btn" type="button">☰ Menu</button>
+
+      <nav id="mainNavLinks" class="nav-links" aria-label="Primary Navigation">
+        <a href="#home" class="nav-link active" data-nav="home" onclick="JMNav('home'); return false;">Home</a>
+        <a href="#assistant" class="nav-link" data-nav="assistant" onclick="JMNav('assistant'); return false;">AI Voice Assistant</a>
+        <a href="#schemes" class="nav-link" data-nav="schemes" onclick="JMNav('schemes'); return false;">Explore Schemes</a>
+        <a href="#eligibility" class="nav-link" data-nav="eligibility" onclick="JMNav('eligibility'); return false;">Eligibility</a>
+        <a href="#checklist" class="nav-link" data-nav="checklist" onclick="JMNav('checklist'); return false;">Checklist</a>
+        <a href="#apply" class="nav-link" data-nav="apply" onclick="JMNav('apply'); return false;">Apply Guide</a>
+        <a href="#dashboard" class="nav-link" data-nav="dashboard" onclick="JMNav('dashboard'); return false;">Dashboard</a>
+        <a href="#saved" class="nav-link" data-nav="saved" onclick="JMNav('saved'); return false;">Saved</a>
+        <a href="#about" class="nav-link" data-nav="about" onclick="JMNav('about'); return false;">About</a>
+        <a href="#contact" class="nav-link" data-nav="contact" onclick="JMNav('contact'); return false;">Help</a>
+        <a href="#admin" class="nav-link" data-nav="admin" onclick="JMNav('admin'); return false;">Admin</a>
+      </nav>
+
+      <div class="nav-actions">
+        <select id="globalLangSelect" class="nav-select" aria-label="Select Language"></select>
+        <button type="button" class="btn-icon" onclick="AFC.toggleTheme()" title="Light/Dark Mode">🌓</button>
+        <button id="accToggleBtn" type="button" class="btn-icon" title="Accessibility Options">♿</button>
+      </div>
+    </div>
+  </header>
+
+  <aside id="accPanel" class="acc-panel" aria-label="Accessibility Controls">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+      <strong>Accessibility Mode</strong>
+      <button type="button" class="btn btn-sm btn-outline" onclick="document.getElementById('accPanel').classList.remove('open')">✕</button>
+    </div>
+    <div style="display:grid; gap:8px;">
+      <button type="button" class="btn btn-sm btn-outline" onclick="AFC.toggleTextSize()">Aa Larger Text Size</button>
+      <button type="button" class="btn btn-sm btn-outline" onclick="AFC.toggleContrast()">◐ High Contrast Mode</button>
+      <button type="button" class="btn btn-sm btn-outline" onclick="AFC.toggleSimpleMode()">✨ Simple Language Mode</button>
+      <button type="button" class="btn btn-sm btn-outline" onclick="AFC.toggleTheme()">🌓 Light / Dark Mode</button>
+    </div>
+  </aside>
+
+  <main id="mainContent">
+    <!-- HOME -->
+    <div class="spa-page" data-page="home">
+      <section class="hero">
+        <div class="container hero-grid">
+          <div>
+            <span class="badge badge-yellow" style="margin-bottom:12px;">JanMitra AI • Multilingual Citizen Service</span>
+            <h1>Government Services Made Simple with AI</h1>
+            <p class="lead">Your voice, your language, your access to government services.</p>
+            <div style="display:flex; gap:12px; flex-wrap:wrap; margin-bottom:16px;">
+              <button type="button" class="btn btn-accent" onclick="JMNav('assistant')">🎙️ Start AI Assistant</button>
+              <button type="button" class="btn btn-secondary" onclick="JMNav('schemes')">🔎 Explore Schemes</button>
+            </div>
+            <form class="hero-search" onsubmit="event.preventDefault(); document.getElementById('sQuery').value = document.getElementById('homeSearchInp').value; JMNav('schemes');">
+              <input id="homeSearchInp" type="text" placeholder="Try: 'Naku scholarship kavali' or 'farmer income support'...">
+              <button type="submit" class="btn btn-primary">Search</button>
+            </form>
+          </div>
+          <div style="display:flex; justify-content:center;">
+            <svg viewBox="0 0 360 280" width="340" height="260" role="img" aria-label="JanMitra AI Voice Assistant">
+              <rect x="20" y="20" width="320" height="240" rx="24" fill="rgba(255,255,255,0.12)" stroke="#F5C542" stroke-width="2"/>
+              <circle cx="180" cy="115" r="46" fill="#087653" stroke="#F5C542" stroke-width="4"/>
+              <path d="M180 86v42M165 112a15 15 0 0 0 30 0M180 128v16M166 144h28" stroke="#fff" stroke-width="4" stroke-linecap="round" fill="none"/>
+              <rect x="52" y="180" width="256" height="48" rx="12" fill="#FFFFFF"/>
+              <text x="180" y="202" text-anchor="middle" fill="#103B40" font-size="12" font-weight="700">JanMitra AI Voice Assistant</text>
+              <text x="180" y="218" text-anchor="middle" fill="#087653" font-size="11">8 Indian Languages • Voice &amp; Text</text>
+            </svg>
+          </div>
+        </div>
+      </section>
+
+      <section class="section">
+        <div class="container">
+          <h2>Popular Government Schemes</h2>
+          <div id="homePopularGrid" class="grid grid-3"></div>
+        </div>
+      </section>
+
+      <section class="section" style="background:var(--surface-alt);">
+        <div class="container grid grid-4">
+          <div class="card"><h3>Services for Students</h3><p>B.Tech, Diploma &amp; Degree scholarships.</p><button class="btn btn-sm btn-secondary" onclick="document.getElementById('sCat').value='student-scholarships'; JMNav('schemes');">Explore</button></div>
+          <div class="card"><h3>Services for Farmers</h3><p>PM-KISAN &amp; land/e-KYC readiness.</p><button class="btn btn-sm btn-secondary" onclick="document.getElementById('sCat').value='farmer-welfare'; JMNav('schemes');">Explore</button></div>
+          <div class="card"><h3>Senior Citizens</h3><p>Old-age pension &amp; healthcare guidance.</p><button class="btn btn-sm btn-secondary" onclick="document.getElementById('sCat').value='senior-citizen-pensions'; JMNav('schemes');">Explore</button></div>
+          <div class="card"><h3>Employment Aid</h3><p>National Career Service &amp; skills.</p><button class="btn btn-sm btn-secondary" onclick="document.getElementById('sCat').value='employment-schemes'; JMNav('schemes');">Explore</button></div>
+        </div>
+      </section>
+    </div>
+
+    <!-- AI ASSISTANT -->
+    <div class="spa-page" data-page="assistant" style="display:none;">
+      <section class="section-tight">
+        <div class="container">
+          <h1>JanMitra AI Voice &amp; Text Assistant</h1>
+          <div id="staticLangPills" style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:14px;"></div>
+          <div class="assistant-shell">
+            <div class="card chat-window">
+              <div class="chat-header">
+                <strong>Citizen Service Consultation</strong>
+                <label style="font-size:0.82rem;"><input type="checkbox" id="staticAutoSpeak" checked> Auto-Speak</label>
+              </div>
+              <div id="staticChatMessages" class="chat-messages">
+                <div class="msg msg-bot"><strong>JanMitra AI:</strong> Namaste! Ask me in English, Telugu, Hindi, Tamil, Kannada, Malayalam, Marathi, or Bengali (or code-mixed like <em>"Naku scholarship kavali. Nenu B.Tech second year chaduvutunna."</em>).</div>
+              </div>
+              <div style="padding:8px 14px; display:flex; gap:6px; flex-wrap:wrap; border-top:1px solid var(--border);">
+                <button type="button" class="btn btn-sm btn-outline" onclick="sendStaticChat('Naku scholarship kavali. Nenu B.Tech second year chaduvutunna.')">Tenglish Scholarship</button>
+                <button type="button" class="btn btn-sm btn-outline" onclick="sendStaticChat('I am a farmer looking for PM-KISAN')">Farmer Aid</button>
+                <button type="button" class="btn btn-sm btn-outline" onclick="AFCVoice.replay()">🔊 Replay</button>
+                <button type="button" class="btn btn-sm btn-outline" onclick="AFCVoice.stopSpeaking()">⏹ Stop</button>
+              </div>
+              <form class="chat-composer" onsubmit="event.preventDefault(); sendStaticChat();">
+                <div style="display:flex; gap:10px; align-items:center;">
+                  <button type="button" id="staticMicBtn" class="mic-btn" onclick="toggleStaticMic()">🎙️</button>
+                  <input type="text" id="staticChatInput" class="form-control" placeholder="Type or speak your question...">
+                  <button type="submit" class="btn btn-primary">Send</button>
+                </div>
+                <div class="noise-meter"><div id="staticNoiseBar" class="noise-meter-bar"></div></div>
+              </form>
+            </div>
+            <div style="display:grid; gap:14px;">
+              <div class="card"><h3 style="margin-top:0;">Context Retained</h3><div id="staticContextBox">No attributes captured yet.</div></div>
+              <div class="card" id="staticActiveSchemeBox" style="display:none;"><h3 id="staticActiveSchemeTitle" style="margin-top:0;"></h3><div id="staticActiveSchemeBtns" style="display:flex; gap:6px; flex-wrap:wrap;"></div></div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- SCHEMES -->
+    <div class="spa-page" data-page="schemes" style="display:none;">
+      <section class="section-tight">
+        <div class="container">
+          <h1>Explore Government Schemes</h1>
+          <div class="card" style="margin-bottom:18px;">
+            <div class="grid grid-3">
+              <input id="sQuery" class="form-control" placeholder="Search schemes naturally..." oninput="renderSchemesGrid()">
+              <select id="sCat" class="form-control" onchange="renderSchemesGrid()">
+                <option value="">All Categories</option>
+                <option value="student-scholarships">Student Scholarships</option>
+                <option value="farmer-welfare">Farmer Welfare</option>
+                <option value="senior-citizen-pensions">Senior Citizen Pensions</option>
+                <option value="women-welfare">Women Welfare</option>
+                <option value="employment-schemes">Employment Schemes</option>
+                <option value="education-assistance">Education Assistance</option>
+                <option value="health-and-public-welfare">Health and Public Welfare</option>
+                <option value="housing-schemes">Housing Schemes</option>
+              </select>
+              <button type="button" class="btn btn-outline" onclick="document.getElementById('sQuery').value=''; document.getElementById('sCat').value=''; renderSchemesGrid();">Reset Filters</button>
+            </div>
+          </div>
+          <div id="schemesCountStatic" style="margin-bottom:12px; font-weight:600;"></div>
+          <div id="schemesGridStatic" class="grid grid-3"></div>
+        </div>
+      </section>
+    </div>
+
+    <!-- SCHEME DETAIL -->
+    <div class="spa-page" data-page="scheme-detail" style="display:none;">
+      <section class="section-tight"><div class="container"><button class="btn btn-sm btn-outline" onclick="JMNav('schemes')" style="margin-bottom:12px;">← Back</button><div id="schemeDetailContainer"></div></div></section>
+    </div>
+
+    <!-- ELIGIBILITY -->
+    <div class="spa-page" data-page="eligibility" style="display:none;">
+      <section class="section-tight">
+        <div class="container grid grid-2">
+          <div class="card">
+            <h1 style="margin-top:0;">Eligibility Guidance</h1>
+            <div class="form-group">
+              <label class="form-label">Select Scheme</label>
+              <select id="eligSchemeSelStatic" class="form-control" onchange="renderEligibilityForm()"></select>
+            </div>
+            <form onsubmit="evaluateStaticEligibility(event)">
+              <div id="eligQuestionsStatic"></div>
+              <button type="submit" class="btn btn-primary">Compare Criteria</button>
+            </form>
+          </div>
+          <div class="card"><h2 style="margin-top:0;">Guidance Result</h2><div id="eligOutStatic">Select a scheme and answer the prompts.</div></div>
+        </div>
+      </section>
+    </div>
+
+    <!-- CHECKLIST -->
+    <div class="spa-page" data-page="checklist" style="display:none;">
+      <section class="section-tight">
+        <div class="container">
+          <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
+            <h1 style="margin:0;">Document Checklist</h1>
+            <button class="btn btn-outline" onclick="window.print()">🖨️ Print / Save PDF</button>
+          </div>
+          <div class="card" style="margin-bottom:16px;"><select id="chkSchemeSelStatic" class="form-control" onchange="renderChecklist()"></select></div>
+          <div class="card table-wrap"><table class="data-table"><thead><tr><th>Document</th><th>Why Needed &amp; Prep</th><th>Status</th></tr></thead><tbody id="chkBodyStatic"></tbody></table></div>
+        </div>
+      </section>
+    </div>
+
+    <!-- APPLY GUIDE -->
+    <div class="spa-page" data-page="apply" style="display:none;">
+      <section class="section-tight"><div class="container"><h1>Step-by-Step Application Guidance</h1><div id="applyGuideContainer"></div></div></section>
+    </div>
+
+    <!-- DASHBOARD -->
+    <div class="spa-page" data-page="dashboard" style="display:none;">
+      <section class="section-tight">
+        <div class="container">
+          <h1>Citizen Dashboard</h1>
+          <div class="grid grid-2">
+            <div class="card"><h2>Saved Schemes</h2><div id="dashSavedStatic"></div></div>
+            <div class="card"><h2>Recent Conversations</h2><div id="dashConvsStatic"></div></div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- SAVED -->
+    <div class="spa-page" data-page="saved" style="display:none;">
+      <section class="section-tight"><div class="container"><h1>Saved Schemes</h1><div id="savedGridStatic" class="grid grid-3"></div></div></section>
+    </div>
+
+    <!-- ABOUT -->
+    <div class="spa-page" data-page="about" style="display:none;">
+      <section class="section-tight"><div class="container card"><h1>About JanMitra AI</h1><p>JanMitra AI helps Indian citizens understand welfare schemes, eligibility rules, and document checklists across 8 Indian languages. It provides informational guidance only and never makes official government eligibility decisions.</p></div></section>
+    </div>
+
+    <!-- CONTACT -->
+    <div class="spa-page" data-page="contact" style="display:none;">
+      <section class="section-tight">
+        <div class="container card" style="max-width:700px;">
+          <h1>Contact &amp; Human Assistance</h1>
+          <form onsubmit="event.preventDefault(); this.reset(); AFC.showToast('Request submitted!');">
+            <div class="form-group"><label class="form-label">Phone or Email</label><input class="form-control" required></div>
+            <div class="form-group"><label class="form-label">Message</label><textarea class="form-control" required></textarea></div>
+            <button class="btn btn-highlight" type="submit">Request Human Assistance</button>
+          </form>
+        </div>
+      </section>
+    </div>
+
+    <!-- ADMIN -->
+    <div class="spa-page" data-page="admin" style="display:none;">
+      <section class="section-tight">
+        <div class="container">
+          <div id="adminGateStatic" class="card" style="max-width:480px; margin:0 auto;">
+            <h2>Administrator Access</h2>
+            <p style="font-size:0.88rem; color:var(--text-muted);">Restricted area. Demo Admin: <code>admin@aiforcitizen.gov.demo</code> / <code>Admin@12345</code></p>
+            <form onsubmit="loginDemoAdmin(event)">
+              <div class="form-group"><label class="form-label">Email</label><input id="admEmail" class="form-control" required></div>
+              <div class="form-group"><label class="form-label">Password</label><input id="admPass" type="password" class="form-control" required></div>
+              <button class="btn btn-primary" type="submit">Sign In</button>
+            </form>
+          </div>
+          <div id="adminPanelStatic" class="card" style="display:none;">
+            <h2>Admin Verification Panel (Demo Mode)</h2>
+            <p>All 8 reference schemes are verified and active. For full MySQL + file upload + audit log persistence, run the FastAPI backend (`npm run dev` or Render).</p>
+            <button class="btn btn-outline" onclick="localStorage.removeItem('jm_demo_admin'); JMNav('admin');">Sign Out Admin</button>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <button type="button" class="floating-ai-btn no-print" onclick="JMNav('assistant')">
+    <span>🎙️</span><span>Ask JanMitra AI</span>
+  </button>
+
+  <footer class="site-footer">
+    <div class="container" style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:12px;">
+      <div><strong>JanMitra AI</strong> — Multilingual Voice-First Citizen Service Platform</div>
+      <div style="font-size:0.84rem;">Demonstration Reference Data • Never makes official government eligibility decisions</div>
+    </div>
+  </footer>
+</body>
+</html>
