@@ -1,0 +1,112 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="section-tight">
+  <div class="container">
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:18px;">
+      <div>
+        <h1 style="margin:0;">Intelligent Document Checklist</h1>
+        <p style="margin:4px 0 0; color:var(--text-muted);">Generated strictly from the selected scheme's approved required documents.</p>
+      </div>
+      <div style="display:flex; gap:8px;" class="no-print">
+        <a id="downloadChecklistPdfBtn" href="/api/schemes/{{ selected_scheme_id }}/checklist-pdf" class="btn btn-primary">📄 Download PDF</a>
+        <button type="button" class="btn btn-outline" onclick="window.print()">🖨️ Print Checklist</button>
+      </div>
+    </div>
+
+    <div class="card no-print" style="margin-bottom:20px;">
+      <label class="form-label" for="chkSchemeSelect">Select Approved Scheme</label>
+      <select id="chkSchemeSelect" class="form-control" onchange="loadChecklist()">
+        {% for s in approved_schemes %}
+        <option value="{{ s.id }}" {% if selected_scheme_id == s.id %}selected{% endif %}>{{ s.title }} ({{ s.scheme_code }})</option>
+        {% endfor %}
+      </select>
+    </div>
+
+    <div class="card">
+      <div id="checklistSummary" style="margin-bottom:14px; font-weight:700;"></div>
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Document</th>
+              <th>Requirement</th>
+              <th>Why Required &amp; Prep Tip</th>
+              <th>Your Status</th>
+              <th class="no-print">AI Explain</th>
+            </tr>
+          </thead>
+          <tbody id="checklistTbody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div id="docExplainBox" class="card" style="margin-top:16px; display:none;"></div>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  async function loadChecklist() {
+    const sid = Number(document.getElementById("chkSchemeSelect").value);
+    document.getElementById("downloadChecklistPdfBtn").href = `/api/schemes/${sid}/checklist-pdf`;
+    const data = await AFC.api("/api/checklists/generate", {
+      method: "POST",
+      body: JSON.stringify({ scheme_id: sid }),
+    });
+    const avail = data.items.filter((i) => i.status === "available").length;
+    const missing = data.items.filter((i) => i.status === "missing").length;
+    const ver = data.items.filter((i) => i.status === "needs_verification").length;
+    document.getElementById("checklistSummary").textContent =
+      `${data.scheme_title}: ${avail} Available • ${missing} Missing • ${ver} Needs Verification`;
+
+    document.getElementById("checklistTbody").innerHTML = data.items.map((item) => `
+      <tr>
+        <td><strong>${AFC.escapeHtml(item.document_name)}</strong></td>
+        <td><span class="badge ${item.is_mandatory ? 'badge-red' : 'badge-teal'}">${item.is_mandatory ? 'Required' : 'Optional'}</span></td>
+        <td style="font-size:0.86rem;">
+          <div>${AFC.escapeHtml(item.why_required)}</div>
+          <div style="color:var(--text-muted); margin-top:4px;"><em>Tip:</em> ${AFC.escapeHtml(item.preparation_tip)}</div>
+        </td>
+        <td>
+          <select class="form-control" style="min-width:165px;" onchange="updateItemStatus(${item.id}, this.value)">
+            <option value="available" ${item.status === 'available' ? 'selected' : ''}>Available</option>
+            <option value="missing" ${item.status === 'missing' ? 'selected' : ''}>Missing</option>
+            <option value="needs_verification" ${item.status === 'needs_verification' ? 'selected' : ''}>Needs Verification</option>
+          </select>
+        </td>
+        <td class="no-print">
+          <button type="button" class="btn btn-sm btn-outline" onclick="explainChecklistDoc(${item.document_id || 'null'}, '${AFC.escapeHtml(item.document_name)}')">What is this?</button>
+        </td>
+      </tr>
+    `).join("");
+  }
+
+  async function updateItemStatus(itemId, status) {
+    await AFC.api(`/api/checklists/items/${itemId}`, {
+      method: "PATCH",
+      body: JSON.stringify({ status }),
+    });
+    AFC.showToast("Document status updated.");
+    loadChecklist();
+  }
+
+  async function explainChecklistDoc(docId, name) {
+    const res = await AFC.api("/api/assistant/explain-document", {
+      method: "POST",
+      body: JSON.stringify({ document_id: docId, document_name: name }),
+    });
+    const ex = res.explanation;
+    const box = document.getElementById("docExplainBox");
+    box.style.display = "block";
+    box.innerHTML = `
+      <h3 style="margin-top:0;">AI Explanation: ${AFC.escapeHtml(ex.document_name)}</h3>
+      <p><strong>What it is:</strong> ${AFC.escapeHtml(ex.what_it_is)}</p>
+      <p><strong>Why it is needed:</strong> ${AFC.escapeHtml(ex.why_required)}</p>
+      <p style="margin-bottom:0;"><strong>Preparation Tip:</strong> ${AFC.escapeHtml(ex.preparation_tip)}</p>
+    `;
+  }
+
+  document.addEventListener("DOMContentLoaded", loadChecklist);
+</script>
+{% endblock %}

@@ -1,0 +1,280 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="section-tight">
+  <div class="container">
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:18px;">
+      <div>
+        <h1 style="margin:0;">Administrator Verification &amp; Governance Panel</h1>
+        <p style="margin:4px 0 0; color:var(--text-muted);">Approve sources before AI assistant access, manage schemes, monitor chatbot performance, and review audit logs.</p>
+      </div>
+      <span class="badge badge-green">Authorized Admin: {{ user.full_name }}</span>
+    </div>
+
+    <!-- Analytics Metrics -->
+    <div id="adminMetricsGrid" class="grid grid-4" style="margin-bottom:20px;"></div>
+
+    <!-- Tabs -->
+    <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:18px;">
+      <button type="button" class="btn btn-sm btn-primary" onclick="showTab('schemesTab')">Schemes &amp; Criteria</button>
+      <button type="button" class="btn btn-sm btn-outline" onclick="showTab('sourcesTab')">Sources &amp; Upload Docs</button>
+      <button type="button" class="btn btn-sm btn-outline" onclick="showTab('langsTab')">Languages &amp; Users</button>
+      <button type="button" class="btn btn-sm btn-outline" onclick="showTab('feedbackTab')">Feedback &amp; Human Help</button>
+      <button type="button" class="btn btn-sm btn-outline" onclick="showTab('logsTab')">Audit &amp; Error Logs</button>
+    </div>
+
+    <!-- Schemes Tab -->
+    <div id="schemesTab" class="admin-tab">
+      <div class="card" style="margin-bottom:18px;">
+        <h2 style="margin-top:0;">Add New Government Scheme (Starts as Pending Review)</h2>
+        <form onsubmit="createScheme(event)" class="grid grid-3">
+          <div><label class="form-label">Scheme Code</label><input id="scCode" class="form-control" required placeholder="SCH-NEW-001"></div>
+          <div><label class="form-label">Title</label><input id="scTitle" class="form-control" required></div>
+          <div>
+            <label class="form-label">Category</label>
+            <select id="scCat" class="form-control">
+              {% for c in categories %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}
+            </select>
+          </div>
+          <div><label class="form-label">State</label><input id="scState" class="form-control" value="All India"></div>
+          <div><label class="form-label">Target Audience</label><input id="scAudience" class="form-control" required></div>
+          <div><label class="form-label">Approved Source ID</label><select id="scSource" class="form-control"></select></div>
+          <div style="grid-column:span 3;"><label class="form-label">Description</label><textarea id="scDesc" class="form-control" required></textarea></div>
+          <div><label class="form-label">Benefits</label><input id="scBenefits" class="form-control" required></div>
+          <div><label class="form-label">Official URL</label><input id="scUrl" class="form-control" required value="https://india.gov.in/"></div>
+          <div><label class="form-label">Keywords</label><input id="scKeywords" class="form-control"></div>
+          <div style="grid-column:span 3;"><label class="form-label">Application Procedure</label><textarea id="scProc" class="form-control" required></textarea></div>
+          <div><button type="submit" class="btn btn-primary">Create Scheme</button></div>
+        </form>
+      </div>
+
+      <div class="card">
+        <h2 style="margin-top:0;">All Schemes &amp; Verification Status</h2>
+        <div class="table-wrap"><table class="data-table"><thead><tr><th>Code</th><th>Title</th><th>Source</th><th>Status</th><th>Actions</th></tr></thead><tbody id="adminSchemesBody"></tbody></table></div>
+      </div>
+    </div>
+
+    <!-- Sources Tab -->
+    <div id="sourcesTab" class="admin-tab" style="display:none;">
+      <div class="card" style="margin-bottom:18px;">
+        <h2 style="margin-top:0;">Upload Approved Government Document / Source</h2>
+        <form onsubmit="uploadSource(event)" class="grid grid-2">
+          <div><label class="form-label">Source Title</label><input id="srcTitle" class="form-control" required></div>
+          <div><label class="form-label">Publisher / Ministry</label><input id="srcPub" class="form-control" required></div>
+          <div><label class="form-label">Official URL</label><input id="srcUrl" class="form-control"></div>
+          <div><label class="form-label">Upload File (PDF/TXT/MD)</label><input type="file" id="srcFile" class="form-control"></div>
+          <div style="grid-column:span 2;"><label class="form-label">Extracted / Approved Reference Summary</label><textarea id="srcText" class="form-control" required></textarea></div>
+          <div><button type="submit" class="btn btn-secondary">Upload Source (Pending Approval)</button></div>
+        </form>
+      </div>
+
+      <div class="card">
+        <h2 style="margin-top:0;">Source Approval Gate</h2>
+        <div class="table-wrap"><table class="data-table"><thead><tr><th>ID</th><th>Title</th><th>Publisher</th><th>Approval</th><th>Action</th></tr></thead><tbody id="adminSourcesBody"></tbody></table></div>
+      </div>
+    </div>
+
+    <!-- Languages & Users Tab -->
+    <div id="langsTab" class="admin-tab" style="display:none;">
+      <div class="grid grid-2">
+        <div class="card">
+          <h2 style="margin-top:0;">Supported Languages</h2>
+          <div id="adminLangsBody"></div>
+        </div>
+        <div class="card">
+          <h2 style="margin-top:0;">Registered Users</h2>
+          <div class="table-wrap"><table class="data-table"><thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Active</th><th>Toggle</th></tr></thead><tbody id="adminUsersBody"></tbody></table></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Feedback Tab -->
+    <div id="feedbackTab" class="admin-tab" style="display:none;">
+      <div class="card">
+        <h2 style="margin-top:0;">User Feedback &amp; Human Assistance Queue</h2>
+        <div class="table-wrap"><table class="data-table"><thead><tr><th>Type</th><th>Rating</th><th>Comment</th><th>Contact</th><th>Status</th><th>Action</th></tr></thead><tbody id="adminFeedbackBody"></tbody></table></div>
+      </div>
+    </div>
+
+    <!-- Logs Tab -->
+    <div id="logsTab" class="admin-tab" style="display:none;">
+      <div class="grid grid-2">
+        <div class="card"><h2 style="margin-top:0;">Audit Logs</h2><div id="adminAuditBody" style="max-height:420px; overflow:auto; font-size:0.84rem;"></div></div>
+        <div class="card"><h2 style="margin-top:0;">System Error Logs</h2><div id="adminErrorBody" style="max-height:420px; overflow:auto; font-size:0.84rem;"></div></div>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  function showTab(tabId) {
+    document.querySelectorAll(".admin-tab").forEach((el) => { el.style.display = el.id === tabId ? "block" : "none"; });
+  }
+
+  async function loadAdminAll() {
+    const [ov, sc, sr, ln, us, fb, lg] = await Promise.all([
+      AFC.api("/api/admin/overview"),
+      AFC.api("/api/admin/schemes"),
+      AFC.api("/api/admin/sources"),
+      AFC.api("/api/admin/languages"),
+      AFC.api("/api/admin/users"),
+      AFC.api("/api/admin/feedback"),
+      AFC.api("/api/admin/logs"),
+    ]);
+
+    const m = ov.metrics;
+    document.getElementById("adminMetricsGrid").innerHTML = [
+      ["Approved Schemes", `${m.approved_schemes} / ${m.total_schemes}`],
+      ["AI Conversations", `${m.total_conversations} (${m.total_messages} msgs)`],
+      ["Registered Users", m.total_users],
+      ["Avg Rating / Open Help", `${m.average_rating ?? 'N/A'}★ / ${m.open_human_assistance} open`],
+    ].map(([k, v]) => `<div class="card"><strong style="font-size:1.3rem;">${v}</strong><div style="color:var(--text-muted); font-size:0.84rem;">${k}</div></div>`).join("");
+
+    document.getElementById("scSource").innerHTML = sr.sources.map((s) => `<option value="${s.id}">#${s.id} ${AFC.escapeHtml(s.title)} (${s.approval_status})</option>`).join("");
+
+    document.getElementById("adminSchemesBody").innerHTML = sc.schemes.map((s) => `
+      <tr>
+        <td>${AFC.escapeHtml(s.scheme_code)}</td>
+        <td><strong>${AFC.escapeHtml(s.title)}</strong></td>
+        <td>${AFC.escapeHtml(s.source_title)} (${s.source_status})</td>
+        <td><span class="badge ${s.verification_status === 'approved' ? 'badge-green' : 'badge-yellow'}">${s.verification_status}</span></td>
+        <td style="display:flex; gap:6px; flex-wrap:wrap;">
+          <button type="button" class="btn btn-sm btn-secondary" onclick="verifyScheme(${s.id}, 'approved')">Approve</button>
+          <button type="button" class="btn btn-sm btn-outline" onclick="verifyScheme(${s.id}, 'rejected')">Reject</button>
+          <button type="button" class="btn btn-sm btn-highlight" onclick="deleteScheme(${s.id})">Delete</button>
+        </td>
+      </tr>
+    `).join("");
+
+    document.getElementById("adminSourcesBody").innerHTML = sr.sources.map((s) => `
+      <tr>
+        <td>#${s.id}</td>
+        <td>${AFC.escapeHtml(s.title)}</td>
+        <td>${AFC.escapeHtml(s.publisher)}</td>
+        <td><span class="badge ${s.approval_status === 'approved' ? 'badge-green' : 'badge-yellow'}">${s.approval_status}</span></td>
+        <td>
+          <button type="button" class="btn btn-sm btn-secondary" onclick="approveSource(${s.id}, 'approved')">Approve</button>
+          <button type="button" class="btn btn-sm btn-outline" onclick="approveSource(${s.id}, 'rejected')">Reject</button>
+        </td>
+      </tr>
+    `).join("");
+
+    document.getElementById("adminLangsBody").innerHTML = ln.languages.map((l) => `
+      <div style="display:flex; justify-content:space-between; padding:8px 0; border-bottom:1px solid var(--border);">
+        <span><strong>${AFC.escapeHtml(l.native_name)}</strong> (${AFC.escapeHtml(l.code)})</span>
+        <button type="button" class="btn btn-sm ${l.is_enabled ? 'btn-secondary' : 'btn-outline'}" onclick="toggleLang(${l.id}, ${!l.is_enabled})">${l.is_enabled ? 'Enabled' : 'Disabled'}</button>
+      </div>
+    `).join("");
+
+    document.getElementById("adminUsersBody").innerHTML = us.users.map((u) => `
+      <tr>
+        <td>${AFC.escapeHtml(u.full_name)}</td>
+        <td>${AFC.escapeHtml(u.email)}</td>
+        <td>${AFC.escapeHtml(u.role)}</td>
+        <td>${u.is_active ? 'Active' : 'Disabled'}</td>
+        <td><button type="button" class="btn btn-sm btn-outline" onclick="toggleUser(${u.id}, ${!u.is_active})">${u.is_active ? 'Disable' : 'Enable'}</button></td>
+      </tr>
+    `).join("");
+
+    document.getElementById("adminFeedbackBody").innerHTML = fb.feedback.map((f) => `
+      <tr>
+        <td>${AFC.escapeHtml(f.feedback_type)}</td>
+        <td>${f.rating ?? '-'}</td>
+        <td>${AFC.escapeHtml(f.comment)}</td>
+        <td>${AFC.escapeHtml(f.contact_info || '-')}</td>
+        <td><span class="badge badge-teal">${AFC.escapeHtml(f.status)}</span></td>
+        <td><button type="button" class="btn btn-sm btn-secondary" onclick="resolveFeedback(${f.id})">Resolve</button></td>
+      </tr>
+    `).join("");
+
+    document.getElementById("adminAuditBody").innerHTML = lg.audit_logs.map((a) => `
+      <div style="padding:6px 0; border-bottom:1px solid var(--border);">
+        <strong>${AFC.escapeHtml(a.action)}</strong> (${AFC.escapeHtml(a.actor_role)}) • ${AFC.escapeHtml(a.entity_type)} #${AFC.escapeHtml(a.entity_id || '')}<br>
+        <span style="color:var(--text-muted);">${AFC.escapeHtml(a.details)}</span>
+      </div>
+    `).join("");
+
+    document.getElementById("adminErrorBody").innerHTML = lg.error_logs.length
+      ? lg.error_logs.map((e) => `<div style="padding:6px 0; border-bottom:1px solid var(--border);"><strong>${AFC.escapeHtml(e.endpoint)}</strong>: ${AFC.escapeHtml(e.message)}</div>`).join("")
+      : "<p>No system errors logged.</p>";
+  }
+
+  async function createScheme(e) {
+    e.preventDefault();
+    try {
+      await AFC.api("/api/admin/schemes", {
+        method: "POST",
+        body: JSON.stringify({
+          scheme_code: document.getElementById("scCode").value,
+          title: document.getElementById("scTitle").value,
+          category_id: Number(document.getElementById("scCat").value),
+          state: document.getElementById("scState").value,
+          target_audience: document.getElementById("scAudience").value,
+          source_id: Number(document.getElementById("scSource").value),
+          description: document.getElementById("scDesc").value,
+          benefits: document.getElementById("scBenefits").value,
+          official_url: document.getElementById("scUrl").value,
+          keywords: document.getElementById("scKeywords").value,
+          application_procedure: document.getElementById("scProc").value,
+        }),
+      });
+      e.target.reset();
+      AFC.showToast("Scheme created (Pending Approval).");
+      loadAdminAll();
+    } catch (err) { AFC.showToast(err.message, true); }
+  }
+
+  async function verifyScheme(id, status) {
+    try {
+      await AFC.api(`/api/admin/schemes/${id}/verify`, { method: "POST", body: JSON.stringify({ status }) });
+      AFC.showToast(`Scheme ${status}.`);
+      loadAdminAll();
+    } catch (err) { AFC.showToast(err.message, true); }
+  }
+
+  async function deleteScheme(id) {
+    if (!confirm("Delete this scheme?")) return;
+    await AFC.api(`/api/admin/schemes/${id}`, { method: "DELETE" });
+    loadAdminAll();
+  }
+
+  async function uploadSource(e) {
+    e.preventDefault();
+    const fd = new FormData();
+    fd.append("title", document.getElementById("srcTitle").value);
+    fd.append("publisher", document.getElementById("srcPub").value);
+    fd.append("source_url", document.getElementById("srcUrl").value);
+    fd.append("extracted_text", document.getElementById("srcText").value);
+    const f = document.getElementById("srcFile").files[0];
+    if (f) fd.append("file", f);
+    await AFC.api("/api/admin/sources/upload", { method: "POST", body: fd });
+    e.target.reset();
+    AFC.showToast("Source uploaded (Pending Approval).");
+    loadAdminAll();
+  }
+
+  async function approveSource(id, status) {
+    await AFC.api(`/api/admin/sources/${id}/approve`, { method: "POST", body: JSON.stringify({ status }) });
+    AFC.showToast(`Source ${status}.`);
+    loadAdminAll();
+  }
+
+  async function toggleLang(id, is_enabled) {
+    await AFC.api(`/api/admin/languages/${id}`, { method: "PATCH", body: JSON.stringify({ is_enabled }) });
+    loadAdminAll();
+  }
+
+  async function toggleUser(id, is_active) {
+    await AFC.api(`/api/admin/users/${id}`, { method: "PATCH", body: JSON.stringify({ is_active }) });
+    loadAdminAll();
+  }
+
+  async function resolveFeedback(id) {
+    await AFC.api(`/api/admin/feedback/${id}`, { method: "PATCH", body: JSON.stringify({ status: "resolved" }) });
+    loadAdminAll();
+  }
+
+  document.addEventListener("DOMContentLoaded", loadAdminAll);
+</script>
+{% endblock %}

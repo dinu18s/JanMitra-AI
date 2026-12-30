@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="section-tight">
+  <div class="container">
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:18px;">
+      <div>
+        <h1 style="margin:0;">Step-by-Step Application Guidance</h1>
+        <p style="margin:4px 0 0; color:var(--text-muted);">Clear preparation and official portal workflow before you apply.</p>
+      </div>
+      <div>
+        <select class="form-control" onchange="if(this.value) window.location.href='/apply/' + this.value;">
+          {% for s in approved_schemes %}
+          <option value="{{ s.id }}" {% if scheme and scheme.id == s.id %}selected{% endif %}>{{ s.title }}</option>
+          {% endfor %}
+        </select>
+      </div>
+    </div>
+
+    {% if scheme %}
+    <div style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:20px;">
+      <a href="{{ scheme.official_url }}" target="_blank" rel="noopener noreferrer" class="btn btn-primary">🌐 Open Official Application Portal ↗</a>
+      <a href="/api/schemes/{{ scheme.id }}/guidance-pdf" class="btn btn-secondary">📄 Download Instructions as PDF</a>
+      <button type="button" class="btn btn-accent" onclick="generateMockSummary({{ scheme.id }})">📝 Generate Mock Application Summary</button>
+      <a href="/checklist?scheme_id={{ scheme.id }}" class="btn btn-outline">Open Document Checklist</a>
+    </div>
+
+    <div id="mockSummaryBox" class="card" style="display:none; margin-bottom:20px; border:2px solid var(--accent);"></div>
+
+    <div class="grid grid-2">
+      <div class="card">
+        <h3>1. Scheme Introduction</h3>
+        <p>{{ scheme.description }}</p>
+
+        <h3>2. Published Requirements</h3>
+        <ul>
+          {% for c in scheme.criteria %}
+          <li><strong>{{ c.label }}:</strong> {{ c.explanation }}</li>
+          {% endfor %}
+        </ul>
+
+        <h3>3. Required Documents</h3>
+        <ul>
+          {% for d in scheme.required_documents %}
+          <li><strong>{{ d.document_name }}</strong> ({% if d.is_mandatory %}Mandatory{% else %}Optional{% endif %}) — {{ d.why_required }}</li>
+          {% endfor %}
+        </ul>
+
+        <h3>4. Preparation Instructions</h3>
+        <p>{{ scheme.preparation_instructions }}</p>
+      </div>
+
+      <div class="card">
+        <h3>5. Official Application Portal</h3>
+        <p><a href="{{ scheme.official_url }}" target="_blank" rel="noopener noreferrer">{{ scheme.official_url }} ↗</a></p>
+        <p><strong>Approved Source:</strong> {{ scheme.source.title }} (Verified {{ scheme.last_verified_date }})</p>
+
+        <h3>6. Application Process</h3>
+        <pre style="white-space:pre-wrap; font-family:inherit; background:var(--surface-alt); padding:12px; border-radius:8px;">{{ scheme.application_procedure }}</pre>
+
+        <h3>7. Important Instructions</h3>
+        <div class="alert alert-warn">{{ scheme.important_instructions }}</div>
+
+        <h3>8. Recommended Next Action</h3>
+        <p>Complete your <a href="/checklist?scheme_id={{ scheme.id }}">Document Checklist</a>, verify active deadlines directly on <a href="{{ scheme.official_url }}" target="_blank" rel="noopener noreferrer">{{ scheme.official_url }}</a>, and submit directly on the official portal.</p>
+      </div>
+    </div>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  async function generateMockSummary(schemeId) {
+    const res = await AFC.api(`/api/schemes/${schemeId}/mock-summary`);
+    const s = res.summary;
+    const box = document.getElementById("mockSummaryBox");
+    box.style.display = "block";
+    box.innerHTML = `
+      <h3 style="margin-top:0;">Mock Application Preparation Summary</h3>
+      <p><span class="badge badge-yellow">${AFC.escapeHtml(s.submission_status)}</span></p>
+      <p><strong>Scheme:</strong> ${AFC.escapeHtml(s.scheme_title)} (${AFC.escapeHtml(s.scheme_code)})<br>
+      <strong>Applicant:</strong> ${AFC.escapeHtml(s.applicant_name)}<br>
+      <strong>Documents Marked Ready:</strong> ${s.documents_ready.length ? AFC.escapeHtml(s.documents_ready.join(", ")) : "None marked available yet"}<br>
+      <strong>Documents Still Needed:</strong> ${s.documents_pending.length ? AFC.escapeHtml(s.documents_pending.join(", ")) : "All ready!"}<br>
+      <strong>Next Step:</strong> ${AFC.escapeHtml(s.next_step)}</p>
+    `;
+  }
+</script>
+{% endblock %}

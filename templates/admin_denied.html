@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="section">
+  <div class="container" style="max-width:620px;">
+    <div class="card" style="text-align:center;">
+      <span class="badge badge-red">403 — Access Restricted</span>
+      <h1>Administrator Access Required</h1>
+      <p style="color:var(--text-muted);">Only authorized administrators can access the scheme verification, source approval, and analytics dashboard. Your unauthorized access attempt has been logged.</p>
+      <div style="display:flex; gap:10px; justify-content:center; margin-top:16px;">
+        <a href="/" class="btn btn-primary">Return Home</a>
+        <a href="/auth" class="btn btn-outline">Sign In as Admin</a>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}
