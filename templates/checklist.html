@@ -41,6 +41,16 @@
     </div>
 
     <div id="docExplainBox" class="card" style="margin-top:16px; display:none;"></div>
+
+    <div class="card no-print" style="margin-top:20px;">
+      <h2 style="margin-top:0;">Document OCR Assistant</h2>
+      <p style="font-size:0.88rem; color:var(--text-muted);">Upload a document file (<code>.txt</code>, or image/PDF when Vision API is configured) to detect document type and readiness hints.</p>
+      <form onsubmit="runOcrCheck(event)" style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
+        <input type="file" id="ocrFileInput" class="form-control" style="max-width:360px;" required>
+        <button type="submit" class="btn btn-secondary">Analyze Document</button>
+      </form>
+      <div id="ocrResultBox" style="margin-top:12px; font-size:0.9rem;"></div>
+    </div>
   </div>
 </section>
 {% endblock %}
@@ -105,6 +115,33 @@
       <p><strong>Why it is needed:</strong> ${AFC.escapeHtml(ex.why_required)}</p>
       <p style="margin-bottom:0;"><strong>Preparation Tip:</strong> ${AFC.escapeHtml(ex.preparation_tip)}</p>
     `;
+  }
+
+  async function runOcrCheck(e) {
+    e.preventDefault();
+    const f = document.getElementById("ocrFileInput").files[0];
+    if (!f) return;
+    const fd = new FormData();
+    fd.append("file", f);
+    const box = document.getElementById("ocrResultBox");
+    box.textContent = "Analyzing document...";
+    try {
+      const res = await AFC.api("/api/documents/ocr", { method: "POST", body: fd });
+      if (!res.available) {
+        box.innerHTML = `<div class="alert alert-warn">${AFC.escapeHtml(res.reason)}</div>`;
+        return;
+      }
+      const a = res.analysis;
+      box.innerHTML = `
+        <div class="alert">
+          <strong>Detected Type:</strong> ${AFC.escapeHtml(a.detected_document_type)}<br>
+          <strong>Hints:</strong> ${a.verification_hints.length ? AFC.escapeHtml(a.verification_hints.join("; ")) : "None"}<br>
+          <strong>Preview:</strong> <code>${AFC.escapeHtml(a.extracted_preview)}</code>
+        </div>
+      `;
+    } catch (err) {
+      box.innerHTML = `<div class="alert alert-warn">${AFC.escapeHtml(err.message)}</div>`;
+    }
   }
 
   document.addEventListener("DOMContentLoaded", loadChecklist);

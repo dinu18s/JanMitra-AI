@@ -20,7 +20,10 @@
 
     <div class="grid grid-2">
       <div class="card">
-        <h2 style="margin-top:0;">Recent AI Conversations (Resume Journey)</h2>
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <h2 style="margin-top:0;">Recent AI Conversations (Resume Journey)</h2>
+          <button type="button" class="btn btn-sm btn-outline" onclick="deleteAllConvs()">Clear All</button>
+        </div>
         <div id="dashConvs"></div>
       </div>
 
@@ -67,10 +70,14 @@
       </div>
 
       <div class="card">
-        <h2 style="margin-top:0;">Privacy &amp; Account Controls</h2>
-        <p style="font-size:0.9rem;">Your phone and income details are encrypted at rest. You can delete individual AI conversations above or permanently erase your entire account below.</p>
+        <h2 style="margin-top:0;">Privacy, Consent &amp; Account Controls</h2>
+        <label style="display:flex; gap:8px; align-items:center; margin-bottom:10px; font-size:0.9rem;">
+          <input type="checkbox" id="consentToggleBox" {% if user.consent_given %}checked{% endif %} onchange="toggleConsent(this.checked)">
+          <span>Consent granted to store my service profile &amp; encrypted fields</span>
+        </label>
+        <p style="font-size:0.9rem;">Your phone and income details are encrypted at rest. You can delete conversations or permanently erase your account below.</p>
         <div style="display:flex; gap:10px; flex-wrap:wrap;">
-          <a href="/contact#assistance" class="btn btn-outline">Request Human Assistance</a>
+          <a href="/contact#assistance" class="btn btn-outline">Human Assistance &amp; Tickets</a>
           <button type="button" class="btn btn-highlight" onclick="deleteAccount()">Delete My Account Permanently</button>
         </div>
       </div>
@@ -136,6 +143,21 @@
     await AFC.api(`/api/assistant/conversations/${id}`, { method: "DELETE" });
     AFC.showToast("Conversation deleted.");
     loadDashboard();
+  }
+
+  async function deleteAllConvs() {
+    if (!confirm("Delete all AI conversations in this workspace?")) return;
+    await AFC.api("/api/conversations", { method: "DELETE" });
+    AFC.showToast("All conversations cleared.");
+    loadDashboard();
+  }
+
+  async function toggleConsent(given) {
+    await AFC.api("/api/auth/profile", {
+      method: "PUT",
+      body: JSON.stringify({ consent_given: given }),
+    });
+    AFC.showToast(given ? "Consent granted." : "Consent withdrawn.");
   }
 
   async function markNotifRead(id) {

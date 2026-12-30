@@ -1,8 +1,13 @@
+import base64
 import json
+import re
 from typing import Any, Optional
-from fastapi import APIRouter, Depends, HTTPException, Request, Response
+import httpx
+from fastapi import APIRouter, Depends, File, HTTPException, Request, Response, UploadFile
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
+
+from app.config import settings
 
 from app.database import get_db
 from app.models import GovernmentScheme, ServiceCase, User, UserChecklist
@@ -301,3 +306,74 @@ def download_case_file_pdf(
         media_type="application/pdf",
         headers={"Content-Disposition": f'attachment; filename="service_readiness_case_{case.id}.pdf"'},
     )
+
+
+def _analyze_extracted_doc_text(text: str) -> dict[str, Any]:
+    lowered = text.lower()
+    detected_type = "Unknown / Supporting Document"
+    if "aadhaar" in lowered or re.search(r"\b\d{4}\s?\d{4}\s?\d{4}\b", text):
+        detected_type = "Aadhaar Card"
+    elif "income" in lowered and ("certificate" in lowered or "tehsildar" in lowered or "mro" in lowered):
+        detected_type = "Income Certificate"
+    elif "bonafide" in lowered or "study certificate" in lowered or "enrolled" in lowered:
+        detected_type = "Study / Bonafide Certificate"
+    elif "ifsc" in lowered or "passbook" in lowered or "account" in lowered:
+        detected_type = "Bank Account Passbook"
+
+    hints = []
+    if re.search(r"\b[A-Z]{4}0[A-Z0-9]{6}\b", text):
+        hints.append("IFSC code pattern detected")
+    if re.search(r"\b\d{4}\s?\d{4}\s?\d{4}\b", text):
+        hints.append("12-digit ID format detected (masked for privacy)")
+    if "valid" in lowered or "2026" in lowered or "2025" in lowered:
+        hints.append("Date/validity marker found")
+
+    return {
+        "detected_document_type": detected_type,
+        "verification_hints": hints,
+        "extracted_preview": text[:600],
+    }
+
+
+@router.post("/documents/ocr")
+async def ocr_document_assistant(file: UploadFile = File(...)):
+    """Extracts text from uploaded citizen documents without fabricating results if OCR API is unconfigured."""
+    filename = (file.filename or "document").lower()
+    content = await file.read()
+    if len(content) > 5 * 1024 * 1024:
+        raise HTTPException(status_code=400, detail="File size exceeds 5 MB limit.")
+
+    if filename.endswith((".txt", ".md", ".csv")):
+        text = content.decode("utf-8", errors="ignore").strip()
+        if not text:
+            return {"available": True, "analysis": {"detected_document_type": "Empty text file", "verification_hints": [], "extracted_preview": ""}}
+        return {"available": True, "filename": file.filename, "analysis": _analyze_extracted_doc_text(text)}
+
+    # Binary images / PDFs require configured Gemini Vision API
+    if settings.LLM_API_KEY and settings.LLM_PROVIDER == "gemini":
+        mime = file.content_type or ("application/pdf" if filename.endswith(".pdf") else "image/png")
+        b64 = base64.b64encode(content).decode("ascii")
+        try:
+            url = f"https://generativelanguage.googleapis.com/v1beta/models/{settings.LLM_MODEL}:generateContent?key={settings.LLM_API_KEY}"
+            async with httpx.AsyncClient(timeout=20.0) as client:
+                resp = await client.post(url, json={
+                    "contents": [{
+                        "parts": [
+                            {"text": "Identify the Indian citizen document type (e.g. Aadhaar, Income Certificate, Bonafide Certificate, Bank Passbook), list any missing stamp/signature warnings, and summarize visible non-sensitive fields concisely."},
+                            {"inline_data": {"mime_type": mime, "data": b64}},
+                        ]
+                    }]
+                })
+                if resp.status_code == 200:
+                    extracted = resp.json()["candidates"][0]["content"]["parts"][0]["text"]
+                    return {"available": True, "filename": file.filename, "analysis": _analyze_extracted_doc_text(extracted)}
+        except Exception as exc:
+            return {
+                "available": False,
+                "reason": f"OCR API call failed ({exc}). Please verify LLM_API_KEY or enter details manually.",
+            }
+
+    return {
+        "available": False,
+        "reason": "Image/PDF OCR is currently unavailable because no Vision/OCR API key (LLM_API_KEY with LLM_PROVIDER=gemini) is configured on the backend. Upload a .txt text sample or configure LLM_API_KEY in .env.",
+    }

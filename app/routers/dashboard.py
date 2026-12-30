@@ -166,6 +166,53 @@ def submit_feedback(
     db.refresh(fb)
     return {
         "id": fb.id,
+        "ticket_code": f"TKT-{fb.id:04d}" if fb.feedback_type == "human_assistance" else None,
         "status": fb.status,
-        "message": "Thank you! Your submission has been recorded for review.",
+        "message": "Your request has been recorded for review.",
     }
+
+
+@router.get("/tickets")
+def list_my_tickets(
+    request: Request,
+    user: Optional[User] = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    sid = get_session_token(request)
+    q = db.query(UserFeedback).filter(UserFeedback.feedback_type == "human_assistance")
+    if user:
+        q = q.filter(UserFeedback.user_id == user.id)
+    else:
+        q = q.filter(UserFeedback.session_token == sid, UserFeedback.user_id.is_(None))
+    rows = q.order_by(UserFeedback.created_at.desc()).limit(25).all()
+    return {
+        "tickets": [
+            {
+                "id": r.id,
+                "ticket_code": f"TKT-{r.id:04d}",
+                "scheme_id": r.scheme_id,
+                "contact_info": r.contact_info,
+                "comment": r.comment,
+                "status": r.status,
+                "created_at": r.created_at.isoformat() if r.created_at else None,
+            }
+            for r in rows
+        ]
+    }
+
+
+@router.delete("/conversations")
+def delete_all_my_conversations(
+    request: Request,
+    user: Optional[User] = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    sid = get_session_token(request)
+    q = db.query(ChatConversation)
+    if user:
+        q = q.filter(ChatConversation.user_id == user.id)
+    else:
+        q = q.filter(ChatConversation.session_token == sid, ChatConversation.user_id.is_(None))
+    deleted_count = q.delete(synchronize_session=False)
+    db.commit()
+    return {"deleted_count": deleted_count}

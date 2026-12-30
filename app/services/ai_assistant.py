@@ -5,7 +5,8 @@ import httpx
 from sqlalchemy.orm import Session
 
 from app.config import settings
-from app.models import ChatConversation, ConversationMessage, GovernmentScheme
+from app.models import ChatConversation, ConversationMessage, GovernmentScheme, ServiceCase
+from app.services.checklist_service import generate_or_sync_checklist
 from app.services.eligibility_engine import DISCLAIMER_TEXT, evaluate_eligibility, get_scheme_questions
 from app.services.rag_service import retrieve_rag_context
 
@@ -648,7 +649,54 @@ async def process_chat_turn(
         follow_up_field=next_field,
     )
     db.add(bot_msg)
-    db.commit()
+
+    # Persist/update ServiceCase & personalized Document Checklist when journey completes (or has progress)
+    case_id = None
+    checklist_items = []
+    if not next_question or len(profile) >= 2:
+        existing_case = (
+            db.query(ServiceCase)
+            .filter(ServiceCase.conversation_id == conversation.id, ServiceCase.scheme_id == active_scheme.id)
+            .first()
+        )
+        if existing_case:
+            existing_case.collected_profile_json = json.dumps(profile, ensure_ascii=False)
+            existing_case.eligibility_status = elig_preview["status"]
+            existing_case.matched_criteria_json = json.dumps(elig_preview["matched_criteria"], ensure_ascii=False)
+            existing_case.unverified_criteria_json = json.dumps(
+                elig_preview["unverified_criteria"] + elig_preview["mismatched_criteria"], ensure_ascii=False
+            )
+            existing_case.missing_fields_json = json.dumps(elig_preview["missing_fields"], ensure_ascii=False)
+            existing_case.recommended_action = elig_preview["recommended_action"]
+            case_obj = existing_case
+        else:
+            case_obj = ServiceCase(
+                user_id=conversation.user_id,
+                session_token=conversation.session_token,
+                scheme_id=active_scheme.id,
+                conversation_id=conversation.id,
+                collected_profile_json=json.dumps(profile, ensure_ascii=False),
+                eligibility_status=elig_preview["status"],
+                matched_criteria_json=json.dumps(elig_preview["matched_criteria"], ensure_ascii=False),
+                unverified_criteria_json=json.dumps(
+                    elig_preview["unverified_criteria"] + elig_preview["mismatched_criteria"], ensure_ascii=False
+                ),
+                missing_fields_json=json.dumps(elig_preview["missing_fields"], ensure_ascii=False),
+                recommended_action=elig_preview["recommended_action"],
+            )
+            db.add(case_obj)
+            db.flush()
+        case_id = case_obj.id
+        db.commit()
+        checklist_items = generate_or_sync_checklist(
+            db,
+            scheme=active_scheme,
+            session_token=conversation.session_token,
+            user_id=conversation.user_id,
+            case_id=case_id,
+        )
+    else:
+        db.commit()
 
     return {
         "conversation_id": conversation.id,
@@ -667,5 +715,10 @@ async def process_chat_turn(
         },
         "collected_profile": profile,
         "eligibility_preview": elig_preview,
+        "case_id": case_id,
+        "case_file_pdf_url": f"/api/cases/{case_id}/pdf" if case_id else None,
+        "checklist_url": f"/checklist?scheme_id={active_scheme.id}",
+        "application_guidance_url": f"/apply/{active_scheme.id}",
+        "checklist_count": len(checklist_items),
         "needs_human_assistance": False,
     }

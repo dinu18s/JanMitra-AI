@@ -1,60 +1,49 @@
-# AI for Citizen — Multilingual AI Government Service Assistant
+# JanMitra AI — Multilingual AI Government Service Assistant
 
 A full-stack, responsive, multilingual, voice-first citizen service platform built with **FastAPI**, **SQLAlchemy**, **MySQL / SQLite**, **Jinja2**, **ReportLab PDF generation**, and the **Web Speech API**.
 
-> **Demonstration Notice:** Seeded schemes use administrator-approved reference summaries clearly labeled as demonstration data. The platform provides informational guidance only and **never** claims to make official government eligibility decisions or submit official applications.
+> **Important Notice:** Seeded schemes use administrator-approved reference summaries clearly labeled as demonstration data. The platform provides informational guidance only and **never** claims to make official government eligibility decisions or submit official applications.
 
 ---
 
-## Key Capabilities
+## Architecture
 
-1. **13 Complete Interactive Pages**:
-   - Home (`/`), AI Voice Assistant (`/assistant`), Explore Schemes (`/schemes`), Scheme Details (`/schemes/{id}`), Eligibility Guidance (`/eligibility`), Document Checklist (`/checklist`), Application Guidance (`/application-guidance`), My Dashboard (`/dashboard`), Saved Schemes (`/saved`), About Us (`/about`), Contact & Help (`/contact`), Login & Registration (`/auth`), and Role-Protected Admin Dashboard (`/admin`).
-2. **Multilingual Voice-First AI Assistant** (English, Telugu, Hindi, Tamil, Kannada, Malayalam, Marathi, Bengali):
-   - Mid-conversation language switching, code-mixed input understanding, context retention (never repeats answered fields), Web Speech STT/TTS, microphone noise level monitoring, low-confidence noise prompt, and inline transcript correction.
-3. **Strict Grounded RAG & Source Approval Workflow**:
-   - Only `approved` information sources and `approved` government schemes are retrieved for citizen search and AI answers.
-4. **Eligibility Guidance, Document Checklist & PDF Case Files**:
-   - Evaluates published criteria (`Potential match`, `More information required`, `Criteria not matched`), tracks document status (`Available`, `Missing`, `Needs Verification`), and generates downloadable PDFs for checklists, application guides, and Service-Readiness Case Files.
-5. **Security & Privacy**:
-   - Scrypt password hashing, JWT HttpOnly sessions, Fernet encryption for sensitive fields (`phone`, `income_category`), role-based access control, rate limiting, explicit user consent, Guest Mode, and conversation/account deletion.
+- **Frontend (GitHub Pages / Jinja2 Templates):** Responsive HTML5/CSS3/JS UI supporting 8 Indian languages (`en`, `te`, `hi`, `ta`, `kn`, `ml`, `mr`, `bn`), Web Speech STT/TTS, voice navigation, light/dark modes, and accessibility controls.
+- **Backend (Python FastAPI):** REST APIs for grounded RAG retrieval, multilingual conversational assistant, eligibility evaluation, document checklists, PDF Case File generation, OCR assistant, ticket tracking, user accounts, and role-based Admin governance.
+- **Database (MySQL 8.0+ / SQLite):** Complete 17-table schema in [db/mysql_schema.sql](db/mysql_schema.sql) for users, administrators, schemes, categories, criteria, required documents, approved sources, conversations, messages, service cases, checklists, saved schemes, notifications, feedback/tickets, audit logs, languages, and error logs.
 
 ---
 
-## Setup & Running Locally
+## Running Locally
 
 ```powershell
-# 1. Activate the virtual environment
-.\.venv\Scripts\Activate.ps1
-
-# 2. (Optional) Copy .env.example to .env and configure MySQL or LLM API keys
+# 1. Copy .env.example to .env and set your SECRET_KEY and ADMIN_BOOTSTRAP_PASSWORD
 Copy-Item .env.example .env
 
-# 3. Start the FastAPI server
-uvicorn app.main:app --reload --port 8000
+# 2. Start the FastAPI server
+npm run dev
+# (or: .\.venv\Scripts\python.exe -m uvicorn app.main:app --reload --port 8000)
 ```
 
-Open `http://127.0.0.1:8000` in Chrome or Edge for full Web Speech API voice support.
+Open `http://127.0.0.1:8000` in Chrome or Edge.
 
-### MySQL Database Setup (Optional)
-A complete 17-table MySQL 8.0+ schema is provided in `db/mysql_schema.sql`.
-To run against MySQL instead of the default local SQLite database:
-1. Run `mysql -u root -p < db/mysql_schema.sql`.
+### Administrator Setup
+Set `ADMIN_BOOTSTRAP_EMAIL` and `ADMIN_BOOTSTRAP_PASSWORD` in `.env` before the first run. If `ADMIN_BOOTSTRAP_PASSWORD` is omitted on first startup, a secure one-time password is generated and printed once to the server console. No admin credentials are ever displayed in the frontend UI.
+
+### MySQL Configuration
+1. Create the schema: `mysql -u root -p < db/mysql_schema.sql`
 2. Set `DATABASE_URL=mysql+pymysql://citizen_user:citizen_pass@localhost:3306/ai_for_citizen?charset=utf8mb4` in `.env`.
 
-### Optional External LLM API
-By default (`LLM_PROVIDER=local`), the grounded multilingual NLP engine runs completely offline using approved database retrieval. To enable Gemini or OpenAI generation grounded with approved scheme context, set `LLM_PROVIDER=gemini` (or `openai`) and `LLM_API_KEY` in `.env`.
-
----
-
-## Demo Accounts (For Testing)
-- **Citizen Account:** `citizen@example.com` / `Citizen@123`
-- **Admin Account:** `admin@aiforcitizen.gov.demo` / `Admin@12345`
+### Deploying Backend (Render / Railway) + Frontend (GitHub Pages)
+1. **Frontend:** Hosted automatically on GitHub Pages via `.github/workflows/static.yml` (`index.html`).
+2. **Backend:** Deploy this repository to **Render** using `render.yaml` (`pip install -r requirements.txt` → `uvicorn app.main:app --host 0.0.0.0 --port $PORT`) with your MySQL `DATABASE_URL`, `SECRET_KEY`, `ADMIN_BOOTSTRAP_EMAIL`, `ADMIN_BOOTSTRAP_PASSWORD`, and `CORS_ORIGINS=https://dinu18s.github.io`.
+3. Open your GitHub Pages site → **Dashboard → FastAPI Backend Connection**, enter your Render URL, and click **Connect**.
 
 ---
 
 ## Running Automated Tests
 
 ```powershell
-.venv\Scripts\python.exe -m pytest -v
+npm test
+# (or: .venv\Scripts\python.exe -m pytest -v)
 ```

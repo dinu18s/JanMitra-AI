@@ -9,14 +9,17 @@ PDF_DIR = DATA_DIR / "generated_pdfs"
 
 
 class Settings(BaseSettings):
-    APP_NAME: str = "AI for Citizen"
+    APP_NAME: str = "JanMitra AI"
     APP_ENV: str = "development"
-    SECRET_KEY: str = "dev-secret-key-change-in-production-ai-for-citizen-2026"
+    SECRET_KEY: str = "dev-secret-key-change-in-production-janmitra-ai-2026"
     FIELD_ENCRYPTION_KEY: str = ""
     DATABASE_URL: str = f"sqlite:///{(DATA_DIR / 'ai_for_citizen.db').as_posix()}"
     LLM_PROVIDER: str = "local"
     LLM_API_KEY: str = ""
     LLM_MODEL: str = "gemini-2.0-flash"
+    CORS_ORIGINS: str = "https://dinu18s.github.io,http://127.0.0.1:8000,http://localhost:8000"
+    ADMIN_BOOTSTRAP_EMAIL: str = "admin@janmitra.local"
+    ADMIN_BOOTSTRAP_PASSWORD: str = ""
     RATE_LIMIT_PER_MIN: int = 60
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 60 * 24 * 7
 

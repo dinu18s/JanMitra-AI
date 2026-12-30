@@ -326,6 +326,101 @@ def admin_add_criterion(
     return {"id": crit.id}
 
 
+@router.get("/schemes/{scheme_id}/details")
+def admin_get_scheme_details(scheme_id: int, admin: User = Depends(require_admin), db: Session = Depends(get_db)):
+    scheme = db.query(GovernmentScheme).filter(GovernmentScheme.id == scheme_id).first()
+    if not scheme:
+        raise HTTPException(status_code=404, detail="Scheme not found.")
+    return {
+        "scheme": {
+            "id": scheme.id,
+            "scheme_code": scheme.scheme_code,
+            "title": scheme.title,
+            "category_id": scheme.category_id,
+            "state": scheme.state,
+            "target_audience": scheme.target_audience,
+            "description": scheme.description,
+            "benefits": scheme.benefits,
+            "application_procedure": scheme.application_procedure,
+            "preparation_instructions": scheme.preparation_instructions,
+            "important_instructions": scheme.important_instructions,
+            "official_url": scheme.official_url,
+            "deadline_info": scheme.deadline_info,
+            "deadline_verified": scheme.deadline_verified,
+            "source_id": scheme.source_id,
+            "last_verified_date": scheme.last_verified_date,
+            "verification_status": scheme.verification_status,
+            "keywords": scheme.keywords,
+        },
+        "criteria": [
+            {
+                "id": c.id,
+                "field_name": c.field_name,
+                "label": c.label,
+                "operator": c.operator,
+                "expected_value": c.expected_value,
+                "question_prompt": c.question_prompt,
+                "is_required": c.is_required,
+                "explanation": c.explanation,
+            }
+            for c in scheme.criteria
+        ],
+        "documents": [
+            {
+                "id": d.id,
+                "document_name": d.document_name,
+                "is_mandatory": d.is_mandatory,
+                "why_required": d.why_required,
+                "what_it_is": d.what_it_is,
+                "preparation_tip": d.preparation_tip,
+            }
+            for d in scheme.required_documents
+        ],
+    }
+
+
+@router.put("/criteria/{criterion_id}")
+def admin_update_criterion(
+    criterion_id: int,
+    payload: CriterionCreateRequest,
+    admin: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    crit = db.query(EligibilityCriterion).filter(EligibilityCriterion.id == criterion_id).first()
+    if not crit:
+        raise HTTPException(status_code=404, detail="Criterion not found.")
+    crit.field_name = payload.field_name
+    crit.label = payload.label
+    crit.operator = payload.operator
+    crit.expected_value = payload.expected_value
+    crit.question_prompt = payload.question_prompt
+    crit.options_json = json.dumps(payload.options)
+    crit.is_required = payload.is_required
+    crit.explanation = payload.explanation
+    db.commit()
+    return {"updated": True, "id": crit.id}
+
+
+@router.delete("/criteria/{criterion_id}")
+def admin_delete_criterion(criterion_id: int, admin: User = Depends(require_admin), db: Session = Depends(get_db)):
+    crit = db.query(EligibilityCriterion).filter(EligibilityCriterion.id == criterion_id).first()
+    if not crit:
+        raise HTTPException(status_code=404, detail="Criterion not found.")
+    db.delete(crit)
+    db.commit()
+    return {"deleted": True, "id": criterion_id}
+
+
+@router.delete("/documents/{doc_id}")
+def admin_delete_required_doc(doc_id: int, admin: User = Depends(require_admin), db: Session = Depends(get_db)):
+    doc = db.query(RequiredDocument).filter(RequiredDocument.id == doc_id).first()
+    if not doc:
+        raise HTTPException(status_code=404, detail="Document not found.")
+    db.delete(doc)
+    db.commit()
+    return {"deleted": True, "id": doc_id}
+
+
 @router.post("/schemes/{scheme_id}/documents")
 def admin_add_required_doc(
     scheme_id: int,
@@ -584,4 +679,37 @@ def admin_logs(admin: User = Depends(require_admin), db: Session = Depends(get_d
             }
             for e in errors
         ],
+    }
+
+
+@router.get("/ai-evaluation")
+def admin_ai_evaluation(admin: User = Depends(require_admin), db: Session = Depends(get_db)):
+    assistant_msgs = db.query(ConversationMessage).filter(ConversationMessage.sender == "assistant").all()
+    user_msgs = db.query(ConversationMessage).filter(ConversationMessage.sender == "user").all()
+    total_assistant = len(assistant_msgs)
+    grounded_count = sum(1 for m in assistant_msgs if m.sources_json and m.sources_json != "[]")
+    refusal_count = sum(1 for m in assistant_msgs if m.intent in ("unsupported_scheme", "out_of_scope"))
+    noise_count = sum(1 for m in assistant_msgs if m.intent == "noise_clarification")
+    corrected_count = sum(1 for m in user_msgs if m.was_corrected)
+    lang_dist: dict[str, int] = {}
+    for m in user_msgs:
+        lang_dist[m.language] = lang_dist.get(m.language, 0) + 1
+
+    ratings = [r.rating for r in db.query(UserFeedback).filter(UserFeedback.rating.isnot(None)).all()]
+    inaccuracy_reports = db.query(UserFeedback).filter(UserFeedback.feedback_type == "incorrect_info").count()
+
+    return {
+        "evaluation": {
+            "total_assistant_turns": total_assistant,
+            "total_user_turns": len(user_msgs),
+            "grounded_with_sources_count": grounded_count,
+            "grounded_rate_pct": round((grounded_count / total_assistant) * 100, 1) if total_assistant else 0.0,
+            "safe_refusal_count": refusal_count,
+            "noise_clarification_count": noise_count,
+            "transcript_corrections_count": corrected_count,
+            "average_user_rating": round(sum(ratings) / len(ratings), 2) if ratings else None,
+            "rating_count": len(ratings),
+            "inaccuracy_reports_count": inaccuracy_reports,
+            "language_distribution": lang_dist,
+        }
     }

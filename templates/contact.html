@@ -60,18 +60,33 @@
     </div>
 
     <div class="card" style="margin-top:20px;">
+      <h2 style="margin-top:0;">My Human Assistance Tickets</h2>
+      <div id="myTicketsList">Loading tickets...</div>
+    </div>
+
+    <div class="card" style="margin-top:20px;">
       <h2 style="margin-top:0;">Citizen Support Channels (Demonstration Reference)</h2>
-      <p style="margin:0;"><strong>Email:</strong> helpdesk@aiforcitizen.gov.demo • <strong>Helpline:</strong> 1800-000-CITIZEN (Mon–Sat, 9 AM – 6 PM IST) • <strong>Local Touchpoints:</strong> Nearest Common Service Centre (CSC) / e-Seva / MeeSeva Kendra.</p>
+      <p style="margin:0;"><strong>Email:</strong> helpdesk@janmitra.local • <strong>Helpline:</strong> 1800-000-CITIZEN (Mon–Sat, 9 AM – 6 PM IST) • <strong>Local Touchpoints:</strong> Nearest Common Service Centre (CSC) / e-Seva / MeeSeva Kendra.</p>
     </div>
   </div>
 </section>
 {% endblock %}
 {% block scripts %}
 <script>
+  async function loadTickets() {
+    try {
+      const res = await AFC.api("/api/tickets");
+      const el = document.getElementById("myTicketsList");
+      el.innerHTML = res.tickets.length
+        ? res.tickets.map((t) => `<div style="padding:8px 0; border-bottom:1px solid var(--border);"><strong>${AFC.escapeHtml(t.ticket_code)}</strong> <span class="badge badge-teal">${AFC.escapeHtml(t.status)}</span> — ${AFC.escapeHtml(t.comment)}</div>`).join("")
+        : "<p style='color:var(--text-muted);'>No assistance tickets submitted in this session.</p>";
+    } catch (_e) {}
+  }
+
   async function submitAssist(e) {
     e.preventDefault();
     const sid = document.getElementById("assistScheme").value;
-    await AFC.api("/api/feedback", {
+    const res = await AFC.api("/api/feedback", {
       method: "POST",
       body: JSON.stringify({
         feedback_type: "human_assistance",
@@ -81,7 +96,8 @@
       }),
     });
     e.target.reset();
-    AFC.showToast("Human assistance request submitted!");
+    AFC.showToast(`Ticket ${res.ticket_code || ''} submitted!`);
+    loadTickets();
   }
   async function submitFeedbackForm(e) {
     e.preventDefault();
@@ -97,5 +113,6 @@
     e.target.reset();
     AFC.showToast("Feedback recorded. Thank you!");
   }
+  document.addEventListener("DOMContentLoaded", loadTickets);
 </script>
 {% endblock %}

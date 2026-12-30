@@ -2,6 +2,7 @@ import secrets
 from contextlib import asynccontextmanager
 from pathlib import Path
 from fastapi import FastAPI, Request
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
@@ -28,9 +29,18 @@ async def lifespan(_app: FastAPI):
 
 app = FastAPI(
     title=settings.APP_NAME,
-    description="Multilingual AI Government Service Assistant",
-    version="1.0.0",
+    description="JanMitra AI — Multilingual AI Government Service Assistant",
+    version="1.1.0",
     lifespan=lifespan,
+)
+
+cors_list = [o.strip() for o in settings.CORS_ORIGINS.split(",") if o.strip()]
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=cors_list,
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
 )
 
 STATIC_DIR.mkdir(parents=True, exist_ok=True)

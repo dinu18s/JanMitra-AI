@@ -17,6 +17,7 @@
     <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:18px;">
       <button type="button" class="btn btn-sm btn-primary" onclick="showTab('schemesTab')">Schemes &amp; Criteria</button>
       <button type="button" class="btn btn-sm btn-outline" onclick="showTab('sourcesTab')">Sources &amp; Upload Docs</button>
+      <button type="button" class="btn btn-sm btn-outline" onclick="showTab('aiEvalTab')">AI Evaluation</button>
       <button type="button" class="btn btn-sm btn-outline" onclick="showTab('langsTab')">Languages &amp; Users</button>
       <button type="button" class="btn btn-sm btn-outline" onclick="showTab('feedbackTab')">Feedback &amp; Human Help</button>
       <button type="button" class="btn btn-sm btn-outline" onclick="showTab('logsTab')">Audit &amp; Error Logs</button>
@@ -50,6 +51,59 @@
       <div class="card">
         <h2 style="margin-top:0;">All Schemes &amp; Verification Status</h2>
         <div class="table-wrap"><table class="data-table"><thead><tr><th>Code</th><th>Title</th><th>Source</th><th>Status</th><th>Actions</th></tr></thead><tbody id="adminSchemesBody"></tbody></table></div>
+      </div>
+
+      <div id="schemeEditorBox" class="card" style="display:none; margin-top:18px; border:2px solid var(--secondary);">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <h2 style="margin-top:0;" id="editorHeading">Edit Scheme &amp; Criteria</h2>
+          <button type="button" class="btn btn-sm btn-outline" onclick="document.getElementById('schemeEditorBox').style.display='none'">Close</button>
+        </div>
+        <form onsubmit="saveSchemeEdit(event)" class="grid grid-3" style="margin-bottom:16px;">
+          <input type="hidden" id="edId">
+          <div><label class="form-label">Title</label><input id="edTitle" class="form-control" required></div>
+          <div><label class="form-label">State</label><input id="edState" class="form-control" required></div>
+          <div><label class="form-label">Target Audience</label><input id="edAudience" class="form-control" required></div>
+          <div><label class="form-label">Benefits</label><input id="edBenefits" class="form-control" required></div>
+          <div><label class="form-label">Official URL</label><input id="edUrl" class="form-control" required></div>
+          <div><label class="form-label">Deadline Info</label><input id="edDeadline" class="form-control"></div>
+          <div style="grid-column:span 3;"><label class="form-label">Description</label><textarea id="edDesc" class="form-control" required></textarea></div>
+          <div style="grid-column:span 3;"><label class="form-label">Application Procedure</label><textarea id="edProc" class="form-control" required></textarea></div>
+          <div><button type="submit" class="btn btn-primary">Save Scheme Changes</button></div>
+        </form>
+        <div class="grid grid-2">
+          <div>
+            <h3>Eligibility Criteria</h3>
+            <div id="editorCriteriaList"></div>
+            <form onsubmit="addCriterion(event)" style="margin-top:10px; display:grid; gap:6px;">
+              <input id="crField" class="form-control" placeholder="Field (e.g. income_category, state)" required>
+              <input id="crLabel" class="form-control" placeholder="Label (e.g. Annual Income)" required>
+              <input id="crExpected" class="form-control" placeholder="Expected values (comma-separated)" required>
+              <input id="crPrompt" class="form-control" placeholder="Question prompt for citizen" required>
+              <input id="crExpl" class="form-control" placeholder="Explanation" required>
+              <button type="submit" class="btn btn-sm btn-secondary">+ Add Criterion</button>
+            </form>
+          </div>
+          <div>
+            <h3>Required Documents</h3>
+            <div id="editorDocsList"></div>
+            <form onsubmit="addDoc(event)" style="margin-top:10px; display:grid; gap:6px;">
+              <input id="docName" class="form-control" placeholder="Document name" required>
+              <input id="docWhy" class="form-control" placeholder="Why required" required>
+              <input id="docWhat" class="form-control" placeholder="What it is" required>
+              <input id="docTip" class="form-control" placeholder="Preparation tip" required>
+              <button type="submit" class="btn btn-sm btn-secondary">+ Add Required Document</button>
+            </form>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- AI Evaluation Tab -->
+    <div id="aiEvalTab" class="admin-tab" style="display:none;">
+      <div class="card">
+        <h2 style="margin-top:0;">AI Performance &amp; Grounding Evaluation</h2>
+        <div id="aiEvalGrid" class="grid grid-4" style="margin-bottom:16px;"></div>
+        <div id="aiLangDist"></div>
       </div>
     </div>
 
@@ -113,7 +167,7 @@
   }
 
   async function loadAdminAll() {
-    const [ov, sc, sr, ln, us, fb, lg] = await Promise.all([
+    const [ov, sc, sr, ln, us, fb, lg, ev] = await Promise.all([
       AFC.api("/api/admin/overview"),
       AFC.api("/api/admin/schemes"),
       AFC.api("/api/admin/sources"),
@@ -121,7 +175,17 @@
       AFC.api("/api/admin/users"),
       AFC.api("/api/admin/feedback"),
       AFC.api("/api/admin/logs"),
+      AFC.api("/api/admin/ai-evaluation"),
     ]);
+
+    const e = ev.evaluation;
+    document.getElementById("aiEvalGrid").innerHTML = [
+      ["Assistant Turns", e.total_assistant_turns],
+      ["Source Grounded Rate", `${e.grounded_rate_pct}% (${e.grounded_with_sources_count})`],
+      ["Safe Refusals", e.safe_refusal_count],
+      ["Noise Clarifications / Fixes", `${e.noise_clarification_count} / ${e.transcript_corrections_count}`],
+    ].map(([k, v]) => `<div class="card"><strong style="font-size:1.25rem;">${v}</strong><div style="color:var(--text-muted); font-size:0.84rem;">${k}</div></div>`).join("");
+    document.getElementById("aiLangDist").innerHTML = `<strong>Language Usage:</strong> ${AFC.escapeHtml(JSON.stringify(e.language_distribution))} | <strong>Inaccuracy Reports:</strong> ${e.inaccuracy_reports_count}`;
 
     const m = ov.metrics;
     document.getElementById("adminMetricsGrid").innerHTML = [
@@ -140,6 +204,7 @@
         <td>${AFC.escapeHtml(s.source_title)} (${s.source_status})</td>
         <td><span class="badge ${s.verification_status === 'approved' ? 'badge-green' : 'badge-yellow'}">${s.verification_status}</span></td>
         <td style="display:flex; gap:6px; flex-wrap:wrap;">
+          <button type="button" class="btn btn-sm btn-primary" onclick="openSchemeEditor(${s.id})">Edit / Criteria</button>
           <button type="button" class="btn btn-sm btn-secondary" onclick="verifyScheme(${s.id}, 'approved')">Approve</button>
           <button type="button" class="btn btn-sm btn-outline" onclick="verifyScheme(${s.id}, 'rejected')">Reject</button>
           <button type="button" class="btn btn-sm btn-highlight" onclick="deleteScheme(${s.id})">Delete</button>
@@ -273,6 +338,111 @@
   async function resolveFeedback(id) {
     await AFC.api(`/api/admin/feedback/${id}`, { method: "PATCH", body: JSON.stringify({ status: "resolved" }) });
     loadAdminAll();
+  }
+
+  let editingSchemeData = null;
+  async function openSchemeEditor(id) {
+    const data = await AFC.api(`/api/admin/schemes/${id}/details`);
+    editingSchemeData = data.scheme;
+    document.getElementById("schemeEditorBox").style.display = "block";
+    document.getElementById("editorHeading").textContent = `Edit: ${data.scheme.title}`;
+    document.getElementById("edId").value = data.scheme.id;
+    document.getElementById("edTitle").value = data.scheme.title;
+    document.getElementById("edState").value = data.scheme.state;
+    document.getElementById("edAudience").value = data.scheme.target_audience;
+    document.getElementById("edBenefits").value = data.scheme.benefits;
+    document.getElementById("edUrl").value = data.scheme.official_url;
+    document.getElementById("edDeadline").value = data.scheme.deadline_info;
+    document.getElementById("edDesc").value = data.scheme.description;
+    document.getElementById("edProc").value = data.scheme.application_procedure;
+
+    document.getElementById("editorCriteriaList").innerHTML = data.criteria.map((c) => `
+      <div style="display:flex; justify-content:space-between; padding:6px 0; border-bottom:1px solid var(--border); font-size:0.86rem;">
+        <span><strong>${AFC.escapeHtml(c.label)}</strong> (${AFC.escapeHtml(c.field_name)}: ${AFC.escapeHtml(c.expected_value)})</span>
+        <button type="button" class="btn btn-sm btn-outline" onclick="delCriterion(${c.id}, ${id})">✕</button>
+      </div>
+    `).join("") || "<p>No criteria yet.</p>";
+
+    document.getElementById("editorDocsList").innerHTML = data.documents.map((d) => `
+      <div style="display:flex; justify-content:space-between; padding:6px 0; border-bottom:1px solid var(--border); font-size:0.86rem;">
+        <span><strong>${AFC.escapeHtml(d.document_name)}</strong></span>
+        <button type="button" class="btn btn-sm btn-outline" onclick="delDoc(${d.id}, ${id})">✕</button>
+      </div>
+    `).join("") || "<p>No documents yet.</p>";
+  }
+
+  async function saveSchemeEdit(e) {
+    e.preventDefault();
+    const id = Number(document.getElementById("edId").value);
+    const s = editingSchemeData;
+    await AFC.api(`/api/admin/schemes/${id}`, {
+      method: "PUT",
+      body: JSON.stringify({
+        scheme_code: s.scheme_code,
+        title: document.getElementById("edTitle").value,
+        category_id: s.category_id,
+        state: document.getElementById("edState").value,
+        target_audience: document.getElementById("edAudience").value,
+        description: document.getElementById("edDesc").value,
+        benefits: document.getElementById("edBenefits").value,
+        application_procedure: document.getElementById("edProc").value,
+        preparation_instructions: s.preparation_instructions,
+        important_instructions: s.important_instructions,
+        official_url: document.getElementById("edUrl").value,
+        deadline_info: document.getElementById("edDeadline").value,
+        deadline_verified: s.deadline_verified,
+        source_id: s.source_id,
+        last_verified_date: s.last_verified_date,
+        is_sample_demo: true,
+        keywords: s.keywords,
+      }),
+    });
+    AFC.showToast("Scheme updated.");
+    loadAdminAll();
+  }
+
+  async function addCriterion(e) {
+    e.preventDefault();
+    const id = Number(document.getElementById("edId").value);
+    await AFC.api(`/api/admin/schemes/${id}/criteria`, {
+      method: "POST",
+      body: JSON.stringify({
+        field_name: document.getElementById("crField").value,
+        label: document.getElementById("crLabel").value,
+        operator: "in",
+        expected_value: document.getElementById("crExpected").value,
+        question_prompt: document.getElementById("crPrompt").value,
+        explanation: document.getElementById("crExpl").value,
+      }),
+    });
+    e.target.reset();
+    openSchemeEditor(id);
+  }
+
+  async function delCriterion(cid, sid) {
+    await AFC.api(`/api/admin/criteria/${cid}`, { method: "DELETE" });
+    openSchemeEditor(sid);
+  }
+
+  async function addDoc(e) {
+    e.preventDefault();
+    const id = Number(document.getElementById("edId").value);
+    await AFC.api(`/api/admin/schemes/${id}/documents`, {
+      method: "POST",
+      body: JSON.stringify({
+        document_name: document.getElementById("docName").value,
+        why_required: document.getElementById("docWhy").value,
+        what_it_is: document.getElementById("docWhat").value,
+        preparation_tip: document.getElementById("docTip").value,
+      }),
+    });
+    e.target.reset();
+    openSchemeEditor(id);
+  }
+
+  async function delDoc(did, sid) {
+    await AFC.api(`/api/admin/documents/${did}`, { method: "DELETE" });
+    openSchemeEditor(sid);
   }
 
   document.addEventListener("DOMContentLoaded", loadAdminAll);

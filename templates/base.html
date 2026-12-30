@@ -16,21 +16,21 @@
       Demonstration Platform • Scheme records are Admin-Approved Sample Reference Data • Not an official government decision portal
     </div>
     <div class="container navbar">
-      <a href="/" class="brand" aria-label="AI for Citizen Home">
-        <span class="brand-badge" aria-hidden="true">AI</span>
-        <span>AI for Citizen</span>
+      <a href="/" class="brand" aria-label="JanMitra AI Home">
+        <span class="brand-badge" aria-hidden="true">JM</span>
+        <span>JanMitra AI</span>
       </a>
 
       <button id="mobileMenuBtn" class="btn-icon mobile-menu-btn" type="button" aria-label="Toggle navigation menu">☰ Menu</button>
 
       <nav id="mainNavLinks" class="nav-links" aria-label="Primary Navigation">
-        <a href="/" class="nav-link {% if page_name == 'home' %}active{% endif %}">Home</a>
-        <a href="/assistant" class="nav-link {% if page_name == 'assistant' %}active{% endif %}">AI Voice Assistant</a>
-        <a href="/schemes" class="nav-link {% if page_name == 'schemes' %}active{% endif %}">Explore Schemes</a>
-        <a href="/eligibility" class="nav-link {% if page_name == 'eligibility' %}active{% endif %}">Eligibility</a>
-        <a href="/checklist" class="nav-link {% if page_name == 'checklist' %}active{% endif %}">Checklist</a>
-        <a href="/application-guidance" class="nav-link {% if page_name == 'application_guidance' %}active{% endif %}">Apply Guide</a>
-        <a href="/dashboard" class="nav-link {% if page_name == 'dashboard' %}active{% endif %}">My Dashboard</a>
+        <a href="/" data-i18n="navHome" class="nav-link {% if page_name == 'home' %}active{% endif %}">Home</a>
+        <a href="/assistant" data-i18n="navAssistant" class="nav-link {% if page_name == 'assistant' %}active{% endif %}">AI Voice Assistant</a>
+        <a href="/schemes" data-i18n="navSchemes" class="nav-link {% if page_name == 'schemes' %}active{% endif %}">Explore Schemes</a>
+        <a href="/eligibility" data-i18n="navEligibility" class="nav-link {% if page_name == 'eligibility' %}active{% endif %}">Eligibility</a>
+        <a href="/checklist" data-i18n="navChecklist" class="nav-link {% if page_name == 'checklist' %}active{% endif %}">Checklist</a>
+        <a href="/application-guidance" data-i18n="navApply" class="nav-link {% if page_name == 'application_guidance' %}active{% endif %}">Apply Guide</a>
+        <a href="/dashboard" data-i18n="navDashboard" class="nav-link {% if page_name == 'dashboard' %}active{% endif %}">My Dashboard</a>
         <div class="dropdown">
           <button type="button" class="nav-link btn-icon" data-dropdown-btn aria-haspopup="true">More ▾</button>
           <div class="dropdown-menu">
@@ -105,7 +105,7 @@
       <button type="button" class="btn btn-sm btn-outline" onclick="AFC.toggleContrast()">◐ High Contrast Mode</button>
       <button type="button" class="btn btn-sm btn-outline" onclick="AFC.toggleSimpleMode()">✨ Simple Language Mode</button>
       <button type="button" class="btn btn-sm btn-outline" onclick="AFC.toggleTheme()">🌓 Light / Dark Mode</button>
-      <a href="/assistant?voice=1" class="btn btn-sm btn-secondary">🎙️ Voice-First Navigation</a>
+      <button type="button" class="btn btn-sm btn-secondary" onclick="AFC.startVoiceNav()">🎙️ Voice Navigation</button>
     </div>
   </aside>
 
@@ -126,13 +126,13 @@
 
   <a href="/assistant" class="floating-ai-btn no-print" aria-label="Open Multilingual AI Voice Assistant">
     <span>🎙️</span>
-    <span>Ask AI Assistant</span>
+    <span>Ask JanMitra AI</span>
   </a>
 
   <footer class="site-footer" role="contentinfo">
     <div class="container grid grid-4">
       <div>
-        <h3 style="margin-top:0; color:#fff;">AI for Citizen</h3>
+        <h3 style="margin-top:0; color:#fff;">JanMitra AI</h3>
         <p style="font-size:0.88rem;">Multilingual, voice-first citizen guidance platform helping Indians discover government schemes, verify readiness, and prepare documents.</p>
       </div>
       <div>

@@ -1,6 +1,9 @@
 import json
+import secrets
 from datetime import datetime, timezone
 from sqlalchemy.orm import Session
+
+from app.config import settings
 
 from app.models import (
     Administrator,
@@ -52,12 +55,18 @@ def seed_database(db: Session):
             code=code, name=name, native_name=native_name, voice_locale=locale, is_enabled=enabled
         ))
 
-    # 2. Seed Users & Administrator
+    # 2. Seed Administrator via environment configuration (never hardcode public admin passwords in UI)
+    admin_email = (settings.ADMIN_BOOTSTRAP_EMAIL or "admin@janmitra.local").strip().lower()
+    admin_pw = settings.ADMIN_BOOTSTRAP_PASSWORD.strip()
+    if not admin_pw:
+        admin_pw = secrets.token_urlsafe(12)
+        print(f"[JanMitra AI Bootstrap] Created initial admin '{admin_email}' with generated one-time password: {admin_pw}")
+
     admin_user = User(
-        full_name="Meera Krishnan (Admin)",
-        email="admin@aiforcitizen.gov.demo",
-        phone_encrypted=encrypt_sensitive("+91-9800000001"),
-        password_hash=hash_password("Admin@12345"),
+        full_name="JanMitra System Administrator",
+        email=admin_email,
+        phone_encrypted=None,
+        password_hash=hash_password(admin_pw),
         preferred_language="en",
         state="Telangana",
         district="Hyderabad",
@@ -66,33 +75,18 @@ def seed_database(db: Session):
         consent_timestamp=now,
         role="admin",
     )
-    citizen_user = User(
-        full_name="Ramesh Kumar",
-        email="citizen@example.com",
-        phone_encrypted=encrypt_sensitive("+91-9876543210"),
-        password_hash=hash_password("Citizen@123"),
-        preferred_language="te",
-        state="Telangana",
-        district="Warangal",
-        occupation="Student",
-        education_level="Undergraduate (B.Tech)",
-        age_group="18-25",
-        income_category_encrypted=encrypt_sensitive("Below 2.5 Lakh"),
-        consent_given=True,
-        consent_timestamp=now,
-        role="citizen",
-    )
-    db.add_all([admin_user, citizen_user])
+    db.add(admin_user)
     db.flush()
 
     admin_record = Administrator(
         user_id=admin_user.id,
-        department="Ministry of Citizen Digital Access (Demo)",
+        department="JanMitra Verification Directorate",
         admin_level="super_verifier",
         can_approve_sources=True,
     )
     db.add(admin_record)
     db.flush()
+    citizen_user = None
 
     # 3. Seed Categories
     cat_map: dict[str, SchemeCategory] = {}
@@ -494,8 +488,8 @@ def seed_database(db: Session):
                 needs_verification=needs_ver,
             ))
 
-    # 6. Seed Smart Verified Notifications for Demo Citizen
-    if first_approved_scheme:
+    # 6. Seed initial notification only if a citizen account exists
+    if first_approved_scheme and citizen_user:
         db.add(Notification(
             user_id=citizen_user.id,
             scheme_id=first_approved_scheme.id,

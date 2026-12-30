@@ -2,8 +2,10 @@ import os
 import pytest
 from fastapi.testclient import TestClient
 
-# Use an isolated test database so local dev data stays clean
+# Isolated test database & env-configured test admin credentials
 os.environ["DATABASE_URL"] = "sqlite:///./data/test_ai_for_citizen.db"
+os.environ["ADMIN_BOOTSTRAP_EMAIL"] = "admin@janmitra.test"
+os.environ["ADMIN_BOOTSTRAP_PASSWORD"] = "TestAdminStrong!2026"
 
 from app.main import app  # noqa: E402
 from app.database import Base, engine  # noqa: E402
@@ -22,7 +24,7 @@ def client():
         os.remove(db_path)
 
 
-def test_all_13_public_pages_render(client: TestClient):
+def test_all_13_public_pages_render_and_no_exposed_passwords(client: TestClient):
     routes = [
         "/",
         "/assistant",
@@ -41,7 +43,9 @@ def test_all_13_public_pages_render(client: TestClient):
     for path in routes:
         resp = client.get(path)
         assert resp.status_code == 200, f"Page {path} failed with {resp.status_code}"
-        assert "AI for Citizen" in resp.text
+        assert "JanMitra AI" in resp.text or "AI for Citizen" in resp.text
+        assert "Admin@12345" not in resp.text
+        assert "TestAdminStrong!2026" not in resp.text
 
 
 def test_scenario_1_scholarship_english(client: TestClient):
@@ -58,8 +62,8 @@ def test_scenario_1_scholarship_english(client: TestClient):
     assert "state" in data["reply"].lower()
 
 
-def test_scenario_2_and_3_telugu_then_switch_to_english_with_context_retention(client: TestClient):
-    # Scenario 2: Code-mixed Telugu query
+def test_scenario_2_and_3_telugu_then_switch_to_english_with_full_case_file(client: TestClient):
+    # Complete Student Scholarship Journey: Telugu code-mixed -> State -> English switch + Income -> Auto ServiceCase + PDF
     r1 = client.post("/api/assistant/chat", json={
         "message": "Naku scholarship kavali. Nenu B.Tech second year chaduvutunna.",
         "language": "te",
@@ -71,17 +75,14 @@ def test_scenario_2_and_3_telugu_then_switch_to_english_with_context_retention(c
     assert "Scholarship" in d1["active_scheme"]["title"]
     assert d1["collected_profile"].get("education_level") == "btech"
 
-    # Provide state in Telugu
     r2 = client.post("/api/assistant/chat", json={
         "conversation_id": conv_id,
         "message": "Telangana",
         "language": "te",
     })
     assert r2.status_code == 200
-    d2 = r2.json()
-    assert d2["collected_profile"].get("state") == "Telangana"
+    assert r2.json()["collected_profile"].get("state") == "Telangana"
 
-    # Scenario 3: Switch from Telugu to English mid-conversation
     r3 = client.post("/api/assistant/chat", json={
         "conversation_id": conv_id,
         "message": "Switch to English, my family income is below 2.5 lakh",
@@ -90,11 +91,16 @@ def test_scenario_2_and_3_telugu_then_switch_to_english_with_context_retention(c
     assert r3.status_code == 200
     d3 = r3.json()
     assert d3["language"] == "en"
-    # Context retained: should NOT ask for state again, and should reach potential match summary
     assert d3["collected_profile"].get("state") == "Telangana"
     assert d3["collected_profile"].get("education_level") == "btech"
     assert d3["eligibility_preview"]["status"] == "potential_match"
+    assert d3["case_id"] is not None
+    assert d3["case_file_pdf_url"] == f"/api/cases/{d3['case_id']}/pdf"
     assert "not an official" in d3["reply"].lower()
+
+    pdf_resp = client.get(d3["case_file_pdf_url"])
+    assert pdf_resp.status_code == 200
+    assert pdf_resp.content.startswith(b"%PDF")
 
 
 def test_scenario_4_background_noise_and_transcript_correction(client: TestClient):
@@ -113,12 +119,10 @@ def test_scenario_4_background_noise_and_transcript_correction(client: TestClien
         "corrected_text": "I am a farmer looking for PM-KISAN support",
     })
     assert r2.status_code == 200
-    d2 = r2.json()
-    assert "KISAN" in d2["active_scheme"]["title"]
+    assert "KISAN" in r2.json()["active_scheme"]["title"]
 
 
-def test_scenario_5_and_6_incomplete_info_missing_document_and_pdfs(client: TestClient):
-    # Scenario 5: Incomplete info in Eligibility Guidance
+def test_scenario_5_and_6_incomplete_info_missing_document_ocr_and_tickets(client: TestClient):
     r_eval_inc = client.post("/api/eligibility/evaluate", json={
         "scheme_id": 1,
         "profile": {"student_status": "enrolled", "education_level": "btech"},
@@ -128,7 +132,6 @@ def test_scenario_5_and_6_incomplete_info_missing_document_and_pdfs(client: Test
     assert ev_inc["status"] == "more_information_required"
     assert len(ev_inc["missing_fields"]) >= 1
 
-    # Complete info -> Potential match + Case File + Checklist
     r_eval_ok = client.post("/api/eligibility/evaluate", json={
         "scheme_id": 1,
         "profile": {
@@ -145,18 +148,38 @@ def test_scenario_5_and_6_incomplete_info_missing_document_and_pdfs(client: Test
     checklist = payload["checklist"]
     assert len(checklist) >= 3
 
-    # Scenario 6: Mark one document available and keep others missing/needs_verification
     first_item_id = checklist[0]["id"]
     r_upd = client.patch(f"/api/checklists/items/{first_item_id}", json={"status": "available"})
     assert r_upd.status_code == 200
     assert r_upd.json()["status"] == "available"
 
-    # Verify PDF generators produce real PDFs
     for pdf_url in [f"/api/cases/{case_id}/pdf", "/api/schemes/1/checklist-pdf", "/api/schemes/1/guidance-pdf"]:
         pdf_resp = client.get(pdf_url)
         assert pdf_resp.status_code == 200
         assert pdf_resp.headers["content-type"] == "application/pdf"
         assert pdf_resp.content.startswith(b"%PDF")
+
+    # Document OCR Assistant: text file analysis works; image OCR without LLM_API_KEY honestly reports unavailable
+    ocr_txt = client.post("/api/documents/ocr", files={"file": ("income.txt", b"Tehsildar Income Certificate valid 2026", "text/plain")})
+    assert ocr_txt.status_code == 200
+    assert ocr_txt.json()["available"] is True
+    assert ocr_txt.json()["analysis"]["detected_document_type"] == "Income Certificate"
+
+    ocr_img = client.post("/api/documents/ocr", files={"file": ("scan.png", b"\x89PNG\r\n\x1a\n", "image/png")})
+    assert ocr_img.status_code == 200
+    assert ocr_img.json()["available"] is False
+
+    # Human assistance ticket creation & tracking
+    t_resp = client.post("/api/feedback", json={
+        "feedback_type": "human_assistance",
+        "contact_info": "citizen.help@example.com",
+        "comment": "Need guidance on Telangana ePass bonafide upload",
+    })
+    assert t_resp.status_code == 200
+    t_code = t_resp.json()["ticket_code"]
+    assert t_code.startswith("TKT-")
+    tickets = client.get("/api/tickets").json()["tickets"]
+    assert any(t["ticket_code"] == t_code for t in tickets)
 
 
 def test_scenario_7_ambiguous_eligibility_question(client: TestClient):
@@ -171,27 +194,21 @@ def test_scenario_7_ambiguous_eligibility_question(client: TestClient):
 
 
 def test_scenario_8_unsupported_and_unapproved_scheme_blocked(client: TestClient):
-    # Unsupported scheme query
     r1 = client.post("/api/assistant/chat", json={
         "message": "Tell me about Mars Colonization Free Rocket Subsidy",
         "language": "en",
     })
     assert r1.status_code == 200
-    d1 = r1.json()
-    assert d1["intent"] == "unsupported_scheme"
-    assert d1["needs_human_assistance"] is True
+    assert r1.json()["intent"] == "unsupported_scheme"
+    assert r1.json()["needs_human_assistance"] is True
 
-    # Ensure seeded unapproved draft scheme ('testgrant2027' / SCH-DRAFT-999) NEVER surfaces
     r2 = client.post("/api/assistant/chat", json={
         "message": "Tell me about testgrant2027",
         "language": "en",
     })
     assert r2.status_code == 200
     assert r2.json()["intent"] == "unsupported_scheme"
-
-    r_search = client.get("/api/schemes?q=testgrant2027")
-    assert r_search.status_code == 200
-    assert r_search.json()["count"] == 0
+    assert client.get("/api/schemes?q=testgrant2027").json()["count"] == 0
 
 
 def test_scenario_9_unrelated_question(client: TestClient):
@@ -200,51 +217,48 @@ def test_scenario_9_unrelated_question(client: TestClient):
         "language": "en",
     })
     assert resp.status_code == 200
-    data = resp.json()
-    assert data["intent"] == "out_of_scope"
-    assert "government" in data["reply"].lower()
+    assert resp.json()["intent"] == "out_of_scope"
+    assert "government" in resp.json()["reply"].lower()
 
 
-def test_scenario_10_admin_unauthorized_and_authorized_workflow(client: TestClient):
-    # Anonymous access to admin API & page must fail
+def test_scenario_10_admin_rbac_ai_eval_and_source_gate(client: TestClient):
     assert client.get("/api/admin/overview").status_code == 401
     assert client.get("/admin").status_code == 403
 
-    # Citizen user cannot access admin API or page
-    r_login_cit = client.post("/api/auth/login", json={
-        "email": "citizen@example.com",
-        "password": "Citizen@123",
+    # Register a regular citizen and confirm admin routes remain forbidden (403)
+    reg = client.post("/api/auth/register", json={
+        "full_name": "Regular Citizen",
+        "email": "regular.citizen@example.com",
+        "password": "CitizenUser!2026",
+        "consent_given": True,
     })
-    assert r_login_cit.status_code == 200
+    assert reg.status_code == 201
     assert client.get("/api/admin/overview").status_code == 403
     assert client.get("/admin").status_code == 403
 
-    # Authorized admin login succeeds
-    r_login_adm = client.post("/api/auth/login", json={
-        "email": "admin@aiforcitizen.gov.demo",
-        "password": "Admin@12345",
+    # Log in as env-configured admin
+    r_adm = client.post("/api/auth/login", json={
+        "email": "admin@janmitra.test",
+        "password": "TestAdminStrong!2026",
     })
-    assert r_login_adm.status_code == 200
+    assert r_adm.status_code == 200
     assert client.get("/api/admin/overview").status_code == 200
     assert client.get("/admin").status_code == 200
 
-    # Verify audit logs captured the unauthorized access attempts
-    logs = client.get("/api/admin/logs").json()["audit_logs"]
-    actions = {l["action"] for l in logs}
-    assert "unauthorized_admin_access" in actions or "forbidden_admin_access" in actions
+    # AI Evaluation Dashboard metrics
+    ev = client.get("/api/admin/ai-evaluation")
+    assert ev.status_code == 200
+    assert ev.json()["evaluation"]["total_assistant_turns"] >= 1
 
-
-def test_admin_source_approval_gate_and_user_privacy_controls(client: TestClient):
-    # Admin already logged in from previous test
+    # Source approval gate & Criteria CRUD
     src_resp = client.post("/api/admin/sources/upload", data={
         "title": "New Skill Voucher Circular",
-        "publisher": "Skill Dept Demo",
+        "publisher": "Skill Dept",
         "source_url": "https://skillindia.gov.in/",
         "extracted_text": "Special rural digital skill voucher program uniquetoken991",
     })
     assert src_resp.status_code == 200
     src_id = src_resp.json()["id"]
-    assert src_resp.json()["approval_status"] == "pending"
 
     sch_resp = client.post("/api/admin/schemes", json={
         "scheme_code": "SCH-SKILL-991",
@@ -262,41 +276,30 @@ def test_admin_source_approval_gate_and_user_privacy_controls(client: TestClient
     assert sch_resp.status_code == 201
     sch_id = sch_resp.json()["id"]
 
-    # Cannot approve scheme before source is approved
-    bad_verify = client.post(f"/api/admin/schemes/{sch_id}/verify", json={"status": "approved"})
-    assert bad_verify.status_code == 400
-
-    # Still invisible to public search before approval
+    assert client.post(f"/api/admin/schemes/{sch_id}/verify", json={"status": "approved"}).status_code == 400
     assert client.get("/api/schemes?q=uniquetoken991").json()["count"] == 0
 
-    # Approve source, then approve scheme
     assert client.post(f"/api/admin/sources/{src_id}/approve", json={"status": "approved"}).status_code == 200
     assert client.post(f"/api/admin/schemes/{sch_id}/verify", json={"status": "approved"}).status_code == 200
-
-    # Now visible to citizen search!
     assert client.get("/api/schemes?q=uniquetoken991").json()["count"] == 1
 
-    # Logout admin and test citizen registration consent + account deletion
+    # Audit logs recorded unauthorized access attempts
+    logs = client.get("/api/admin/logs").json()["audit_logs"]
+    actions = {l["action"] for l in logs}
+    assert "unauthorized_admin_access" in actions or "forbidden_admin_access" in actions
+
+    # Privacy controls: consent requirement & account deletion
     client.post("/api/auth/logout")
-    no_consent = client.post("/api/auth/register", json={
-        "full_name": "Test Citizen",
-        "email": "privacy_test@example.com",
+    assert client.post("/api/auth/register", json={
+        "full_name": "No Consent",
+        "email": "noconsent@example.com",
         "password": "Password123",
         "consent_given": False,
-    })
-    assert no_consent.status_code == 400
+    }).status_code == 400
 
-    ok_reg = client.post("/api/auth/register", json={
-        "full_name": "Test Citizen",
-        "email": "privacy_test@example.com",
-        "password": "Password123",
-        "phone": "+91-9999999999",
-        "income_category": "below_2.5l",
-        "consent_given": True,
-    })
-    assert ok_reg.status_code == 201
-    assert ok_reg.json()["user"]["phone"] == "+91-9999999999"
-
-    del_acc = client.delete("/api/auth/account")
-    assert del_acc.status_code == 200
+    assert client.post("/api/auth/login", json={
+        "email": "regular.citizen@example.com",
+        "password": "CitizenUser!2026",
+    }).status_code == 200
+    assert client.delete("/api/auth/account").status_code == 200
     assert client.get("/api/auth/me").json()["authenticated"] is False

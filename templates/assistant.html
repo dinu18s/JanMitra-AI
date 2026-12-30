@@ -206,6 +206,7 @@
         <a href="/eligibility?scheme_id=${data.active_scheme.id}" class="btn btn-sm btn-primary">Eligibility Check</a>
         <a href="/checklist?scheme_id=${data.active_scheme.id}" class="btn btn-sm btn-secondary">Checklist</a>
         <a href="/apply/${data.active_scheme.id}" class="btn btn-sm btn-accent">Apply Guide</a>
+        ${data.case_file_pdf_url ? `<a href="${data.case_file_pdf_url}" class="btn btn-sm btn-highlight">📄 Download Case File PDF</a>` : ""}
       `;
     }
   }
